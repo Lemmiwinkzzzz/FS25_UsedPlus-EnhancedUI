@@ -2,9 +2,9 @@ local REFERENCE_HEIGHT = 1080
 local PAGE_NAME = "usedPlusManager"
 local DIALOG_ENLARGEMENT = 1.35
 local DIALOG_SAFE_FRACTION = 0.96
-local PAGE_WIDTH_ENLARGEMENT = 1.18
-local PAGE_HEIGHT_ENLARGEMENT = 1.4
-local PAGE_TEXT_ENLARGEMENT = 1.2
+local PAGE_GUTTER = 10
+local PAGE_RAIL_CLEARANCE = 16
+local PAGE_TEXT_ENLARGEMENT = 1.35
 local patchedViews = setmetatable({}, {__mode = "k"})
 
 local TEXT_HEIGHT_FIELDS = {
@@ -30,6 +30,7 @@ local function captureElement(layout, element, isPanel)
         return false
     end
 
+    local kind = string.lower(element.typeName or "")
     -- Convert the live GUI's normalized geometry back to its authored reference pixels.
     local entry = {
         element = element,
@@ -38,6 +39,7 @@ local function captureElement(layout, element, isPanel)
         width = size[1] / layout.widthUnit,
         height = size[2] / layout.heightUnit,
         isPanel = isPanel,
+        isTextInput = kind == "textinput" or kind == "textinputelement",
         vectors = {}
     }
     for _, field in ipairs(VECTOR_FIELDS) do
@@ -80,7 +82,6 @@ local function captureElement(layout, element, isPanel)
     end
 
     table.insert(layout.entries, entry)
-    local kind = string.lower(element.typeName or "")
     if (kind == "button" and element.onClickCallback ~= nil) or kind == "multitextoption" or kind == "slider" then
         table.insert(layout.buttons, element)
         layout.buttonSet[element] = true
@@ -115,6 +116,145 @@ local function newLayout(root)
     return layout
 end
 
+local function arrangeOverview(layout, panel, panelEntry)
+    local groups, group = {}, nil
+    for _, entry in ipairs(layout.entries) do
+        local element = entry.element
+        if element.parent == panel and element.typeName == "Text" then
+            if element.textBold then
+                group = {heading = entry, paragraphs = {}}
+                table.insert(groups, group)
+            elseif group ~= nil then
+                table.insert(group.paragraphs, entry)
+            end
+        end
+    end
+    if #groups ~= 3 and #groups ~= 5 then
+        return
+    end
+
+    local padding, rowGap, headingHeight = 6, 6, 14
+    local rowCount = #groups > 3 and 2 or 1
+    local rowHeight = (panelEntry.height - padding * 2 - rowGap * (rowCount - 1)) / rowCount
+    for index, slot in ipairs(groups) do
+        local rowTop = panelEntry.height - padding
+        if index > 3 then
+            rowTop = rowTop - rowHeight - rowGap
+        end
+        local heading = slot.heading
+        heading.y, heading.height = rowTop - headingHeight, headingHeight
+        heading.textBox = true
+        if #slot.paragraphs > 0 then
+            local paragraphHeight = (rowHeight - headingHeight - 2) / #slot.paragraphs
+            for line, entry in ipairs(slot.paragraphs) do
+                entry.y = heading.y - 2 - paragraphHeight * line
+                entry.height = paragraphHeight
+                entry.width = math.min(entry.width, panelEntry.width - entry.x - 12)
+                entry.textBox = true
+            end
+        end
+    end
+end
+
+local function translationIs(element, key)
+    return element.locaKey == key or element.locaKey == "$l10n_" .. key
+end
+
+local function fitRow(layout, parent, row)
+    table.sort(row, function(a, b) return a.x < b.x end)
+    for index, entry in ipairs(row) do
+        local nextEntry = row[index + 1]
+        local right = nextEntry and nextEntry.x or parent.size[1] / layout.widthUnit
+        entry.width = right - entry.x - 6
+        entry.fitSingleLine = true
+    end
+end
+
+local function arrangeFinanceDetails(layout, page)
+    local financeColumn = page.financeTableContainer.parent
+    local rows, stats, byId = {}, {}, {}
+    for _, entry in ipairs(layout.entries) do
+        local element = entry.element
+        if element.id ~= nil then
+            byId[element.id] = entry
+        end
+        if element.typeName == "Text" then
+            local parent = element.parent
+            local id = element.id or ""
+            local rowLabel = (parent.id or ""):match("^financeRow%d+$")
+            local isFinanceHeader = parent.parent == financeColumn
+            local rowHeader = (isFinanceHeader or parent.parent == page.searchTableContainer
+                or parent.parent == page.saleTableContainer) and (element.locaKey or ""):match("usedplus_fmf_header")
+            if rowLabel or rowHeader then
+                if id:match("^financeRow%d+Item$") or (isFinanceHeader and translationIs(element, "usedplus_fmf_headerItem")) then
+                    entry.x = entry.x + 10
+                end
+                rows[parent] = rows[parent] or {}
+                table.insert(rows[parent], entry)
+            elseif id:match("^lifetime%w+Text$") then
+                entry.x = entry.x + 13
+                stats[parent] = {}
+            elseif translationIs(element, "usedplus_fmf_startFromShop")
+                or translationIs(element, "usedplus_fmf_nationalStats")
+                or translationIs(element, "usedplus_fmf_regionalStats")
+                or translationIs(element, "usedplus_fmf_localStats") then
+                local width = parent.size[1] / layout.widthUnit
+                entry.width = math.min(width / 2 - 18, width - entry.x - 18)
+                entry.height = 24
+                entry.y = entry.y - 12
+                entry.textBox = true
+            end
+        elseif (element.id or ""):match("^tier%u%w+Bg$") then
+            entry.y = entry.y - 5
+        end
+    end
+
+    for parent, row in pairs(rows) do
+        fitRow(layout, parent, row)
+    end
+    for _, entry in ipairs(layout.entries) do
+        local statRows = stats[entry.element.parent]
+        if statRows ~= nil and entry.element.typeName == "Text" then
+            statRows[entry.y] = statRows[entry.y] or {}
+            table.insert(statRows[entry.y], entry)
+        end
+    end
+    for parent, statRows in pairs(stats) do
+        for _, row in pairs(statRows) do
+            fitRow(layout, parent, row)
+        end
+    end
+
+    local payBackground, infoBackground = byId.payBtnBg, byId.infoBtnBg
+    if payBackground ~= nil and infoBackground ~= nil then
+        local width = infoBackground.element.parent.size[1] / layout.widthUnit
+        local shift = math.max(0, width - infoBackground.x - infoBackground.width - 10)
+        for _, action in ipairs({
+            {background = payBackground, button = byId.paySelectedBtn, label = byId.payBtnText},
+            {background = infoBackground, button = byId.infoSelectedBtn, label = byId.infoBtnText}
+        }) do
+            local background, button, label = action.background, action.button, action.label
+            if button ~= nil and label ~= nil then
+                background.x, button.x = background.x + shift, button.x + shift
+                label.x, label.y = background.x + 4, background.y
+                label.width, label.height = background.width - 8, background.height
+                label.centerInButton, label.fitSingleLine = true, true
+            end
+        end
+        -- Use the recovered room between the interest and deal totals.
+        local deals = byId.dealsCountText
+        if deals ~= nil then
+            local amount = math.min(20, shift * 0.6)
+            deals.x = deals.x + amount
+            for _, entry in ipairs(layout.entries) do
+                if entry.element.parent == deals.element.parent and translationIs(entry.element, "usedplus_fmf_dealsLabel") then
+                    entry.x = entry.x + amount
+                end
+            end
+        end
+    end
+end
+
 local function capturePage(page, root)
     local container = root and root.elements[1]
     local header = container and container.elements[1]
@@ -130,6 +270,7 @@ local function capturePage(page, root)
         return nil
     end
     layout.container, layout.header = container, header
+    local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
 
     for index = 2, #container.elements do
         local panel = container.elements[index]
@@ -138,12 +279,18 @@ local function capturePage(page, root)
             return nil
         end
         local panelEntry = layout.entries[entryIndex]
-        layout.width = math.max(layout.width, panelEntry.x + panelEntry.width)
-        layout.height = math.max(layout.height, panelEntry.y + panelEntry.height)
+        minX, minY = math.min(minX, panelEntry.x), math.min(minY, panelEntry.y)
+        maxX, maxY = math.max(maxX, panelEntry.x + panelEntry.width), math.max(maxY, panelEntry.y + panelEntry.height)
+        if index == 2 then
+            arrangeOverview(layout, panel, panelEntry)
+        end
     end
+    layout.minX, layout.minY = minX, minY
+    layout.width, layout.height = maxX - minX, maxY - minY
     if not isPositive(layout.width) or not isPositive(layout.height) or #layout.buttons == 0 then
         return nil
     end
+    arrangeFinanceDetails(layout, page)
     return layout
 end
 
@@ -228,8 +375,25 @@ local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY)
         element:setPosition(x, y)
         element:setSize(width, height)
 
-        -- Reflow text without clearing localization keys or formatted values.
-        if entry.textHeights ~= nil and element.sourceText ~= nil and element.setTextInternal ~= nil then
+        if entry.textBox and TextElement ~= nil then
+            element.textMaxWidth = width
+            element.textVerticalAlignment = TextElement.VERTICAL_ALIGNMENT.TOP
+            element.textLayoutMode = TextElement.LAYOUT_MODE.RESIZE
+            element.textMinSize = element.defaultTextSize * 0.5
+            element.textMaxNumLines = math.max(1, math.floor(height / (element.defaultTextSize * 1.1)))
+        elseif entry.fitSingleLine and TextElement ~= nil then
+            element.textMaxWidth = width
+            element.textLayoutMode = TextElement.LAYOUT_MODE.RESIZE
+            element.textMinSize = element.defaultTextSize * 0.5
+            element.textMaxNumLines = 1
+            if entry.centerInButton then
+                element.textAlignment = RenderText.ALIGN_CENTER
+                element.textVerticalAlignment = TextElement.VERTICAL_ALIGNMENT.MIDDLE
+            end
+        end
+
+        -- Editable fields keep their native text, caret and input handling.
+        if not entry.isTextInput and entry.textHeights ~= nil and element.sourceText ~= nil and element.setTextInternal ~= nil then
             element:setTextInternal(element.sourceText, nil, true)
         end
     end
@@ -242,6 +406,44 @@ local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY)
     layout.xScale, layout.yScale, layout.fontScale = xScale, yScale, fontScale
     layout.offsetX, layout.offsetY = offsetX, offsetY
     return true
+end
+
+local function pageBounds(layout, pixelX, pixelY)
+    local screen = g_gui.currentGui
+    local menu = screen and screen.target
+    local pageCanvas = menu and menu.pagingElement
+    local left, bottom, right, top = (pageCanvas or layout.root):getBorders()
+    if screen ~= nil and screen.getBorders ~= nil then
+        local screenLeft, screenBottom, screenRight, screenTop = screen:getBorders()
+        left, bottom = math.max(left, screenLeft), math.max(bottom, screenBottom)
+        right, top = math.min(right, screenRight), math.min(top, screenTop)
+    end
+
+    local tabs = menu and (menu.header or menu.pagingTabList)
+    if tabs ~= nil then
+        local tabsLeft, tabsBottom, tabsRight, tabsTop = tabs:getBorders()
+        if tabsLeft <= left + 0.02 and tabsRight - tabsLeft < 0.25 and tabsTop - tabsBottom > 0.5 then
+            left = math.max(left, tabsRight + PAGE_RAIL_CLEARANCE / REFERENCE_HEIGHT / pixelY * pixelX)
+        end
+    end
+
+    local buttons = menu and menu.buttonsPanel
+    if buttons ~= nil then
+        local _, _, _, buttonsTop = buttons:getBorders()
+        if buttons.parent ~= nil then
+            local barLeft, barBottom, barRight, barTop = buttons.parent:getBorders()
+            if barRight - barLeft >= (right - left) * 0.8 and barBottom <= bottom + 0.02 and barTop < 0.15 then
+                buttonsTop = math.max(buttonsTop, barTop)
+            end
+        end
+        if buttonsTop < 0.15 then
+            bottom = math.max(bottom, buttonsTop)
+        end
+    end
+
+    local gutterX, gutterY = PAGE_GUTTER / REFERENCE_HEIGHT / pixelY * pixelX, PAGE_GUTTER / REFERENCE_HEIGHT
+    return math.max(left, 0) + gutterX, math.max(bottom, 0) + gutterY,
+        math.min(right, 1) - gutterX, math.min(top, 1) - gutterY
 end
 
 local function applyLayout(layout)
@@ -264,25 +466,22 @@ local function applyLayout(layout)
         xScale, yScale = scale * pixelX, scale * pixelY
         fontScale, shiftX, shiftY = yScale, (left + right) / 2, (bottom + top) / 2
     else
-        local panelLeft, panelBottom, panelRight, panelTop = layout.container:getBorders()
-        local _, headerBottom = layout.header:getBorders()
-        left, bottom = math.max(left, panelLeft), math.max(bottom, panelBottom)
-        right, top = math.min(right, panelRight), math.min(top, panelTop)
-        if headerBottom > bottom then
-            top = math.min(top, headerBottom)
-        end
-
-        -- Keep the three columns and use the space above them for taller rows and text.
-        xScale = math.min(referenceScale * PAGE_WIDTH_ENLARGEMENT * pixelX, (right - left) / layout.width)
-        yScale = math.min(referenceScale * PAGE_HEIGHT_ENLARGEMENT * pixelY, (top - bottom) / layout.height)
-        fontScale = math.min(yScale, xScale / pixelX * pixelY * PAGE_TEXT_ENLARGEMENT)
-        shiftX, shiftY = left - panelLeft, bottom - panelBottom
+        left, bottom, right, top = pageBounds(layout, pixelX, pixelY)
+        local panelLeft, panelBottom = layout.container:getBorders()
+        xScale, yScale = (right - left) / layout.width, (top - bottom) / layout.height
+        fontScale = math.min(yScale, xScale / pixelX * pixelY * 1.4,
+            referenceScale * PAGE_TEXT_ENLARGEMENT * pixelY)
+        shiftX = left - panelLeft - layout.minX * xScale
+        shiftY = bottom - panelBottom - layout.minY * yScale
     end
     if not isPositive(xScale) or not isPositive(yScale) then
         return
     end
 
     layout.pixelX, layout.pixelY = pixelX, pixelY
+    if layout.header ~= nil then
+        layout.header:setVisible(false)
+    end
     if resize(layout, xScale, yScale, fontScale, shiftX, shiftY) and not layout.logged then
         Logging.info("[UsedPlus Enhanced UI] %s layout applied (UI %.0f%%, content %.0f x %.0f px)",
             layout.root.name, uiScale * 100, layout.width * xScale / pixelX, layout.height * yScale / pixelY)
@@ -292,7 +491,9 @@ end
 
 local function enableButtons(layout)
     for _, button in ipairs(layout.buttons) do
-        button:setHandleFocus(true)
+        if string.lower(button.typeName or "") == "button" then
+            button:setHandleFocus(true)
+        end
     end
 end
 

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="105">
     <author>Lemmiwinkzzzz</author>
-    <version>0.2.0.0</version>
+    <version>0.3.0.0</version>
     <title>
         <en>UsedPlus Enhanced UI</en>
     </title>
     <description>
-        <en>Enlarges UsedPlus screens and dialogs within the available display area, and restores controller focus to farmland actions. Requires FS25_UsedPlus.</en>
+        <en>Fills the available menu space with Finance and Searches, scales UsedPlus dialogs, and hands controller focus to map actions. Requires FS25_UsedPlus.</en>
     </description>
     <iconFilename>icon.dds</iconFilename>
     <multiplayer supported="true"/>

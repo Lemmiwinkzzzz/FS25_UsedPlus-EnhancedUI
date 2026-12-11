@@ -1,6 +1,6 @@
 # UsedPlus Enhanced UI for Farming Simulator 25
 
-A companion mod that makes UsedPlus screens and dialogs easier to read at the game's UI Scale setting. It enlarges custom dialogs proportionally within the safe area and gives the Finance & Searches page taller rows and larger text while retaining its three columns. It also sends controller focus to the farmland action list after selecting a parcel with UsedPlus finance or lease actions.
+A companion mod that makes UsedPlus screens and dialogs easier to read at the game's UI Scale setting. Finance & Searches fills the space beside the tab rail and above the bottom bar, with a larger three-column layout and room for descriptions to wrap. Custom dialogs scale proportionally within the safe area. Controller selection on the map hands focus directly to the native action list when it becomes available.
 
 ## Install
 
@@ -14,7 +14,7 @@ For multiplayer, use matching copies of both mods in the session's mod set. The 
 
 The companion adapts UsedPlus's custom dialog layouts, including vehicle and land purchases, loans, finance, listings, searches, repairs, service tools, and administration. Controls that UsedPlus inserts into stock FS25 menus continue to use the native menu layout. The existing UsedPlus actions, settings, and gameplay are used throughout.
 
-The preview was checked against the shipped UsedPlus v2.14.2.5 ZIP and the current upstream layouts at `c16fd64`. Simulations cover the Finance & Searches page and 37 dialogs at 1280 × 800, 1920 × 1080, 3440 × 1440, and 3840 × 2160. Live FS25 checks are pending. Successful layout applications are recorded in `log.txt` with the prefix `[UsedPlus Enhanced UI]`.
+The preview was checked against the shipped UsedPlus v2.14.2.5 ZIP and the upstream layouts at `c16fd64`. Simulations cover the Finance & Searches page and 37 dialogs at 1280 × 800, 1920 × 1080, 3440 × 1440, and 3840 × 2160, plus the map focus handoff and native text entry. Live FS25 checks are pending. Successful layout applications and map focus are recorded in `log.txt` with the prefix `[UsedPlus Enhanced UI]`.
 
 ## Build the mod ZIP
 
