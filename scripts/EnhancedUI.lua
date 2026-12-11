@@ -1,6 +1,11 @@
 local REFERENCE_HEIGHT = 1080
 local PAGE_NAME = "usedPlusManager"
-local patchedPages = setmetatable({}, {__mode = "k"})
+local DIALOG_ENLARGEMENT = 1.35
+local DIALOG_SAFE_FRACTION = 0.96
+local PAGE_WIDTH_ENLARGEMENT = 1.18
+local PAGE_HEIGHT_ENLARGEMENT = 1.4
+local PAGE_TEXT_ENLARGEMENT = 1.2
+local patchedViews = setmetatable({}, {__mode = "k"})
 
 local TEXT_HEIGHT_FIELDS = {
     "textSize", "defaultTextSize", "text2Size", "defaultText2Size", "textMinSize"
@@ -9,6 +14,10 @@ local TEXT_WIDTH_FIELDS = {"textMinWidth", "textMaxWidth", "firstLineIndentation
 local TEXT_OFFSET_FIELDS = {
     "textOffset", "textFocusedOffset", "textSelectedOffset", "textHighlightedOffset",
     "textPressedOffset", "text2Offset", "text2FocusedOffset"
+}
+local VECTOR_FIELDS = {
+    "margin", "hotspot", "frameThickness", "iconSize", "gamepadIconSize",
+    "keyGlyphSize", "iconTextOffset", "startSize", "endSize", "sliderSize"
 }
 
 local function isPositive(value)
@@ -28,8 +37,28 @@ local function captureElement(layout, element, isPanel)
         y = position[2] / layout.positionUnit[2],
         width = size[1] / layout.widthUnit,
         height = size[2] / layout.heightUnit,
-        isPanel = isPanel
+        isPanel = isPanel,
+        vectors = {}
     }
+    for _, field in ipairs(VECTOR_FIELDS) do
+        local vector = element[field]
+        if type(vector) == "table" then
+            local values = {}
+            for index, value in ipairs(vector) do
+                local unit = index % 2 == 1 and layout.widthUnit or layout.heightUnit
+                values[index] = value / unit
+            end
+            entry.vectors[field] = values
+        end
+    end
+    if element.elementSpacing ~= nil then
+        local horizontal = element.flowDirection == BoxLayoutElement.FLOW_HORIZONTAL
+        local flowUnit = horizontal and layout.widthUnit or layout.heightUnit
+        local lateralUnit = horizontal and layout.heightUnit or layout.widthUnit
+        entry.horizontalFlow = horizontal
+        entry.spacing = element.elementSpacing / flowUnit
+        entry.lateralFlowSize = element.lateralFlowSize / lateralUnit
+    end
     if element.defaultTextSize ~= nil then
         entry.textHeights, entry.textWidths, entry.textOffsets = {}, {}, {}
         for _, field in ipairs(TEXT_HEIGHT_FIELDS) do
@@ -51,7 +80,8 @@ local function captureElement(layout, element, isPanel)
     end
 
     table.insert(layout.entries, entry)
-    if string.lower(element.typeName or "") == "button" and element.onClickCallback ~= nil then
+    local kind = string.lower(element.typeName or "")
+    if (kind == "button" and element.onClickCallback ~= nil) or kind == "multitextoption" or kind == "slider" then
         table.insert(layout.buttons, element)
         layout.buttonSet[element] = true
     end
@@ -64,22 +94,9 @@ local function captureElement(layout, element, isPanel)
     return true
 end
 
-local function captureLayout(page)
-    local root = page.elements[1]
-    local container = root and root.elements[1]
-    local header = container and container.elements[1]
-
-    -- All three inspected layouts have a native header and three authored panels.
-    if page.name ~= PAGE_NAME or header == nil or #container.elements ~= 4
-        or page.financeTableContainer == nil or page.financeRows == nil
-        or page.financeRows[0] == nil or page.financeRows[0].hit == nil then
-        return nil
-    end
-
+local function newLayout(root)
     local layout = {
         root = root,
-        container = container,
-        header = header,
         entries = {},
         buttons = {},
         buttonSet = {},
@@ -95,6 +112,24 @@ local function captureLayout(page)
         or not isPositive(layout.heightUnit) or not isPositive(layout.textUnit) then
         return nil
     end
+    return layout
+end
+
+local function capturePage(page, root)
+    local container = root and root.elements[1]
+    local header = container and container.elements[1]
+
+    -- The shipped layouts use a native header above three authored panels.
+    if header == nil or #container.elements ~= 4 or page.financeTableContainer == nil
+        or page.financeRows == nil or page.financeRows[0] == nil or page.financeRows[0].hit == nil then
+        return nil
+    end
+
+    local layout = newLayout(root)
+    if layout == nil then
+        return nil
+    end
+    layout.container, layout.header = container, header
 
     for index = 2, #container.elements do
         local panel = container.elements[index]
@@ -112,61 +147,76 @@ local function captureLayout(page)
     return layout
 end
 
-local function applyLayout(layout)
-    local pixelX, pixelY = g_pixelSizeX, g_pixelSizeY
-    if not isPositive(pixelX) or not isPositive(pixelY) then
-        return false
+local function captureDialog(root, panel)
+    local layout = newLayout(root)
+    if layout == nil or not captureElement(layout, panel, false) then
+        return nil
     end
+    layout.panel = panel
 
+    -- The native frame and the button bar can extend beyond the dialog panel.
+    local panelX, panelY, right, top = panel:getBorders()
+    local left, bottom = panelX, panelY
+    for _, child in ipairs(panel.elements) do
+        if child.typeName == "ThreePartBitmap" or child.typeName == "BoxLayout" then
+            local x1, y1, x2, y2 = child:getBorders()
+            left, bottom = math.min(left, x1), math.min(bottom, y1)
+            right, top = math.max(right, x2), math.max(top, y2)
+        end
+    end
+    layout.width = (right - left) / layout.widthUnit
+    layout.height = (top - bottom) / layout.heightUnit
+    layout.centerX = ((left + right) / 2 - panelX) / layout.widthUnit
+    layout.centerY = ((bottom + top) / 2 - panelY) / layout.heightUnit
+    if not isPositive(layout.width) or not isPositive(layout.height) then
+        return nil
+    end
+    return layout
+end
+
+local function getUiScale()
     local scale = g_gameSettings:getValue("uiScale")
-    if not isPositive(scale) then
-        scale = 1
-    end
+    return isPositive(scale) and scale or 1
+end
 
-    local left, bottom, right, top = layout.container:getBorders()
-    local rootLeft, rootBottom, rootRight, rootTop = layout.root:getBorders()
-    local _, headerBottom = layout.header:getBorders()
-    local originX, originY = math.max(left, rootLeft, 0), math.max(bottom, rootBottom, 0)
-    right = math.min(right, rootRight, 1)
-    top = math.min(top, rootTop, 1)
-    if headerBottom > originY then
-        top = math.min(top, headerBottom)
-    end
-
-    -- Use one physical-pixel scale for both axes, capped by the tab's native content area.
-    local factor = math.min(
-        scale / (REFERENCE_HEIGHT * pixelY),
-        (right - originX) / (layout.width * pixelX),
-        (top - originY) / (layout.height * pixelY)
-    )
-    if not isPositive(factor) then
-        return false
-    end
-
-    local xScale, yScale = factor * pixelX, factor * pixelY
-    local offsetX, offsetY = originX - left, originY - bottom
-    if layout.xScale == xScale and layout.yScale == yScale
+local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY)
+    if layout.xScale == xScale and layout.yScale == yScale and layout.fontScale == fontScale
         and layout.offsetX == offsetX and layout.offsetY == offsetY then
-        layout.pixelX, layout.pixelY = pixelX, pixelY
-        return true
+        return false
     end
 
     for _, entry in ipairs(layout.entries) do
         local element = entry.element
         local x, y = entry.x * xScale, entry.y * yScale
+        local width, height = entry.width * xScale, entry.height * yScale
         if entry.isPanel then
             x, y = x + offsetX, y + offsetY
         end
 
-        -- Fixed local geometry keeps ButtonElement.size and absSize in agreement for mouse input.
-        if layout.xScale == nil then
+        -- Tab hit areas use fixed local geometry. Dialogs retain their native anchors.
+        if layout.header ~= nil and layout.xScale == nil then
             element.anchors = {0, 0, 0, 0}
         end
-        element:setPosition(x, y)
-        element:setSize(entry.width * xScale, entry.height * yScale)
+        if layout.header ~= nil and type(element.profile) == "string" and element.profile:match("^iconProfile%d+$") then
+            local factor = math.min(xScale / g_pixelSizeX, yScale / g_pixelSizeY)
+            local iconWidth, iconHeight = entry.width * factor * g_pixelSizeX, entry.height * factor * g_pixelSizeY
+            x, y = x + (width - iconWidth) / 2, y + (height - iconHeight) / 2
+            width, height = iconWidth, iconHeight
+        end
+        for field, values in pairs(entry.vectors) do
+            local scaled = {}
+            for index, value in ipairs(values) do
+                scaled[index] = value * (index % 2 == 1 and xScale or yScale)
+            end
+            element[field] = scaled
+        end
+        if entry.spacing ~= nil then
+            element.elementSpacing = entry.spacing * (entry.horizontalFlow and xScale or yScale)
+            element.lateralFlowSize = entry.lateralFlowSize * (entry.horizontalFlow and yScale or xScale)
+        end
         if entry.textHeights ~= nil then
             for field, value in pairs(entry.textHeights) do
-                element[field] = value * yScale
+                element[field] = value * fontScale
             end
             for field, value in pairs(entry.textWidths) do
                 element[field] = value * xScale
@@ -174,17 +224,70 @@ local function applyLayout(layout)
             for field, value in pairs(entry.textOffsets) do
                 element[field] = {value[1] * xScale, value[2] * yScale}
             end
+        end
+        element:setPosition(x, y)
+        element:setSize(width, height)
 
-            -- Reflow the source string while retaining any localization key and formatted value.
-            if element.sourceText ~= nil and element.setTextInternal ~= nil then
-                element:setTextInternal(element.sourceText, nil, true)
-            end
+        -- Reflow text without clearing localization keys or formatted values.
+        if entry.textHeights ~= nil and element.sourceText ~= nil and element.setTextInternal ~= nil then
+            element:setTextInternal(element.sourceText, nil, true)
         end
     end
-    layout.xScale, layout.yScale = xScale, yScale
+    if layout.panel ~= nil then
+        local panel = layout.panel
+        local x, y = panel:getBorders()
+        panel:setPosition(panel.position[1] + offsetX - x - layout.centerX * xScale,
+            panel.position[2] + offsetY - y - layout.centerY * yScale)
+    end
+    layout.xScale, layout.yScale, layout.fontScale = xScale, yScale, fontScale
     layout.offsetX, layout.offsetY = offsetX, offsetY
-    layout.pixelX, layout.pixelY = pixelX, pixelY
     return true
+end
+
+local function applyLayout(layout)
+    local pixelX, pixelY = g_pixelSizeX, g_pixelSizeY
+    if not isPositive(pixelX) or not isPositive(pixelY) then
+        return
+    end
+
+    local left, bottom, right, top = layout.root:getBorders()
+    left, bottom = math.max(left, 0), math.max(bottom, 0)
+    right, top = math.min(right, 1), math.min(top, 1)
+    local uiScale = getUiScale()
+    local referenceScale = uiScale / (REFERENCE_HEIGHT * pixelY)
+    local xScale, yScale, fontScale, shiftX, shiftY
+
+    if layout.panel ~= nil then
+        local scale = math.min(referenceScale * DIALOG_ENLARGEMENT,
+            DIALOG_SAFE_FRACTION * (right - left) / (layout.width * pixelX),
+            DIALOG_SAFE_FRACTION * (top - bottom) / (layout.height * pixelY))
+        xScale, yScale = scale * pixelX, scale * pixelY
+        fontScale, shiftX, shiftY = yScale, (left + right) / 2, (bottom + top) / 2
+    else
+        local panelLeft, panelBottom, panelRight, panelTop = layout.container:getBorders()
+        local _, headerBottom = layout.header:getBorders()
+        left, bottom = math.max(left, panelLeft), math.max(bottom, panelBottom)
+        right, top = math.min(right, panelRight), math.min(top, panelTop)
+        if headerBottom > bottom then
+            top = math.min(top, headerBottom)
+        end
+
+        -- Keep the three columns and use the space above them for taller rows and text.
+        xScale = math.min(referenceScale * PAGE_WIDTH_ENLARGEMENT * pixelX, (right - left) / layout.width)
+        yScale = math.min(referenceScale * PAGE_HEIGHT_ENLARGEMENT * pixelY, (top - bottom) / layout.height)
+        fontScale = math.min(yScale, xScale / pixelX * pixelY * PAGE_TEXT_ENLARGEMENT)
+        shiftX, shiftY = left - panelLeft, bottom - panelBottom
+    end
+    if not isPositive(xScale) or not isPositive(yScale) then
+        return
+    end
+
+    layout.pixelX, layout.pixelY = pixelX, pixelY
+    if resize(layout, xScale, yScale, fontScale, shiftX, shiftY) and not layout.logged then
+        Logging.info("[UsedPlus Enhanced UI] %s layout applied (UI %.0f%%, content %.0f x %.0f px)",
+            layout.root.name, uiScale * 100, layout.width * xScale / pixelX, layout.height * yScale / pixelY)
+        layout.logged = true
+    end
 end
 
 local function enableButtons(layout)
@@ -193,7 +296,13 @@ local function enableButtons(layout)
     end
 end
 
-local function patchPage(menu, page, layout)
+local function drawFocus(element)
+    local left, bottom, right, top = element:getBorders()
+    drawOutlineRect(left, bottom, right - left, top - bottom,
+        2 * g_pixelSizeX, 2 * g_pixelSizeY, 0.6, 0.8, 1, 1)
+end
+
+local function patchPage(page, layout)
     local previousFocus
     local keyboardNavigation = false
     local mouseX, mouseY
@@ -202,8 +311,8 @@ local function patchPage(menu, page, layout)
 
     local function isActive()
         local screen = g_gui.currentGui
-        return screen ~= nil and screen.target == menu and g_gui.currentListener == screen
-            and menu.currentPage == page and page:getIsVisible()
+        local menu = screen and screen.target
+        return menu ~= nil and g_gui.currentListener == screen and menu.currentPage == page and page:getIsVisible()
     end
 
     local function canFocus(button)
@@ -242,7 +351,7 @@ local function patchPage(menu, page, layout)
 
     function page:onFrameOpen(...)
         if layout == nil or layout.root ~= self.elements[1] or layout.container ~= self.elements[1].elements[1] then
-            layout = captureLayout(self)
+            layout = capturePage(self, self.elements[1])
             previousFocus = nil
             if layout ~= nil then
                 enableButtons(layout)
@@ -283,9 +392,7 @@ local function patchPage(menu, page, layout)
         local focused = FocusManager:getFocusedElement()
         local usingGamepad = g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD
         if canFocus(focused) and (keyboardNavigation or usingGamepad) then
-            local left, bottom, right, top = focused:getBorders()
-            drawOutlineRect(left, bottom, right - left, top - bottom,
-                2 * g_pixelSizeX, 2 * g_pixelSizeY, 0.6, 0.8, 1, 1)
+            drawFocus(focused)
         end
     end
 
@@ -317,31 +424,122 @@ local function patchPage(menu, page, layout)
     end
 end
 
-local function attach()
-    local menu = g_gui.screenControllers[InGameMenu]
-    local page = menu and menu.InGameMenuUsedPlus
-    if page ~= nil and patchedPages[page] then
-        return
+local function adaptDialogPositions(layout, dialog)
+    -- These two UsedPlus controls are also repositioned in reference pixels by Lua.
+    for _, entry in ipairs(layout.entries) do
+        local element = entry.element
+        if element == dialog.payoffSection or element == dialog.creditPriceGroup then
+            local setPosition = element.setPosition
+            function element:setPosition(x, y)
+                if y ~= nil and math.abs(y) > 1 then
+                    entry.x, entry.y = x or entry.x, y
+                    x = entry.x * (layout.xScale or layout.positionUnit[1])
+                    y = entry.y * (layout.yScale or layout.positionUnit[2])
+                end
+                return setPosition(self, x, y)
+            end
+        end
     end
-    local layout = page and captureLayout(page)
-    if layout == nil then
-        Logging.warning("[UsedPlus Enhanced UI] Could not identify a supported UsedPlus ESC menu tab")
-        return
-    end
-    patchPage(menu, page, layout)
-    patchedPages[page] = true
 end
 
-Mission00.onStartMission = Utils.appendedFunction(Mission00.onStartMission, function(mission)
-    if g_gui == nil or g_dedicatedServer or not mission:getIsClient() then
-        return
+local function patchDialog(root, dialog, layout)
+    enableButtons(layout)
+    adaptDialogPositions(layout, dialog)
+
+    local onOpen = root.onOpen
+    function root:onOpen(...)
+        onOpen(self, ...)
+        applyLayout(layout)
     end
 
-    -- Wait until UsedPlus and other mission-start listeners have registered their pages.
-    local startup = {}
-    function startup:update()
-        mission:removeUpdateable(self)
-        attach()
+    local update = root.update
+    function root:update(dt)
+        update(self, dt)
+        if g_gui.currentListener == root and FocusManager.currentGui == root.name then
+            if layout.pixelX ~= g_pixelSizeX or layout.pixelY ~= g_pixelSizeY then
+                applyLayout(layout)
+            end
+            if g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then
+                local focused = FocusManager:getFocusedElement()
+                if focused == nil or not focused:canReceiveFocus() then
+                    for _, button in ipairs(layout.buttons) do
+                        if button:canReceiveFocus() and FocusManager:setFocus(button) then
+                            break
+                        end
+                    end
+                end
+            end
+        end
     end
-    mission:addUpdateable(startup)
-end)
+
+    local draw = root.draw
+    function root:draw(...)
+        draw(self, ...)
+        if g_gui.currentListener == root and FocusManager.currentGui == root.name
+            and g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then
+            local focused = FocusManager:getFocusedElement()
+            if layout.buttonSet[focused] and focused:canReceiveFocus() then
+                drawFocus(focused)
+            end
+        end
+    end
+end
+
+local function isUsedPlusGui(path)
+    if type(path) ~= "string" then
+        return false
+    end
+    local normalized = path:gsub("\\", "/"):lower()
+    local modDirectory = g_modNameToDirectory and g_modNameToDirectory.FS25_UsedPlus
+    if type(modDirectory) == "string" then
+        local prefix = modDirectory:gsub("\\", "/"):lower():gsub("/+$", "") .. "/gui/"
+        if normalized:sub(1, #prefix) == prefix then
+            return true
+        end
+    end
+    return ("/" .. normalized):match("/fs25_usedplus%.zip/gui/[^/]+%.xml$") ~= nil
+        or ("/" .. normalized):match("/fs25_usedplus/gui/[^/]+%.xml$") ~= nil
+end
+
+local function patchView(root, controller, name)
+    if patchedViews[root] then
+        return
+    end
+    if root.isFrame and name == PAGE_NAME then
+        if patchedViews[controller] then
+            return
+        end
+        local layout = capturePage(controller, root)
+        if layout ~= nil then
+            patchPage(controller, layout)
+            patchedViews[controller] = true
+        else
+            Logging.warning("[UsedPlus Enhanced UI] Could not identify the finance page layout")
+        end
+        return
+    end
+    local panel = root:getDescendantById("dialogElement")
+    if panel ~= nil and panel.parent == root then
+        local layout = captureDialog(root, panel)
+        if layout ~= nil then
+            patchDialog(root, controller, layout)
+            patchedViews[root] = true
+        else
+            Logging.warning("[UsedPlus Enhanced UI] Could not identify the %s dialog layout", name)
+        end
+    end
+end
+
+if Gui ~= nil and Gui.loadGui ~= nil and not g_dedicatedServer then
+    local loadGui = Gui.loadGui
+    function Gui:loadGui(path, name, controller, ...)
+        local root = loadGui(self, path, name, controller, ...)
+        if root ~= nil and isUsedPlusGui(path) then
+            local ok, err = pcall(patchView, root, controller, name)
+            if not ok then
+                Logging.warning("[UsedPlus Enhanced UI] Could not adapt %s: %s", name, tostring(err))
+            end
+        end
+        return root
+    end
+end

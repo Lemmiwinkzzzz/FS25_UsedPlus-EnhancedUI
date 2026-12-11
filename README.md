@@ -1,27 +1,27 @@
 # UsedPlus Enhanced UI for Farming Simulator 25
 
-A companion mod for the UsedPlus tab in the ESC menu. The tab keeps the layout and controls supplied by UsedPlus, follows the game's UI Scale setting, and fits the available menu area on different displays. The mod uses FS25's standard navigation and accept bindings for buttons and rows. Your existing keyboard and mouse controls still work.
+A companion mod that makes UsedPlus screens and dialogs easier to read at the game's UI Scale setting. It enlarges custom dialogs proportionally within the safe area and gives the Finance & Searches page taller rows and larger text while retaining its three columns. It also sends controller focus to the farmland action list after selecting a parcel with UsedPlus finance or lease actions.
 
 ## Install
 
-1. Enable a copy of [UsedPlus](https://github.com/Seamforge/FS25_UsedPlus/releases) installed as `FS25_UsedPlus.zip`.
-2. Put `FS25_UsedPlusEnhancedUI.zip` in the FS25 mods folder alongside UsedPlus and enable it for the save. The ZIP name uses the FS25 mod identifier format.
-3. Open the UsedPlus tab in the ESC menu. Move with your standard menu controls and use the normal accept button. Page, back, and shortcut bindings follow the game's controls.
+1. Enable [UsedPlus](https://github.com/Seamforge/FS25_UsedPlus/releases) installed as `FS25_UsedPlus.zip`.
+2. Download `FS25_UsedPlusEnhancedUI.zip` from the [releases page](https://github.com/Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI/releases). Replace the previous ZIP if installed and enable the companion for the save.
+3. Open a UsedPlus screen and use your normal FS25 controls. UI Scale is in the game's settings.
 
 For multiplayer, use matching copies of both mods in the session's mod set. The companion runs its UI code on clients.
 
-## Compatibility
+## Coverage
 
-The patch was built against UsedPlus release source tags `v2.14.2` and `v2.15.4.98-pre1`, and upstream commit `c16fd64`. For high UI Scale settings, the tab uses the largest proportional scale that fits under its native header. Pre-existing long labels can still truncate within their original columns.
+The companion adapts UsedPlus's custom dialog layouts, including vehicle and land purchases, loans, finance, listings, searches, repairs, service tools, and administration. Controls that UsedPlus inserts into stock FS25 menus continue to use the native menu layout. The existing UsedPlus actions, settings, and gameplay are used throughout.
 
-This is a preview build. Lua and simulated menu checks cover the two current layouts and the stable layout. Live FS25 controller, display, and multiplayer checks are pending.
+The preview was checked against the shipped UsedPlus v2.14.2.5 ZIP and the current upstream layouts at `c16fd64`. Simulations cover the Finance & Searches page and 37 dialogs at 1280 × 800, 1920 × 1080, 3440 × 1440, and 3840 × 2160. Live FS25 checks are pending. Successful layout applications are recorded in `log.txt` with the prefix `[UsedPlus Enhanced UI]`.
 
 ## Build the mod ZIP
 
 From the repository root, run:
 
 ```sh
-zip -X FS25_UsedPlusEnhancedUI.zip modDesc.xml icon.dds scripts/EnhancedUI.lua
+zip -X FS25_UsedPlusEnhancedUI.zip modDesc.xml icon.dds scripts/EnhancedUI.lua scripts/FarmlandFocus.lua
 ```
 
 The mod ZIP must have `modDesc.xml` at its root.
