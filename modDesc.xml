@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="105">
     <author>Lemmiwinkzzzz</author>
-    <version>0.3.0.0</version>
+    <version>0.3.1.0</version>
+    <!-- Silo reads the following GitHub URL for update checks.
+         https://github.com/Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI -->
     <title>
         <en>UsedPlus Enhanced UI</en>
     </title>

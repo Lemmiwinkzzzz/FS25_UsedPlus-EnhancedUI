@@ -8,6 +8,8 @@ A companion mod that makes UsedPlus screens and dialogs easier to read at the ga
 2. Download `FS25_UsedPlusEnhancedUI.zip` from the [releases page](https://github.com/Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI/releases). Replace the previous ZIP if installed and enable the companion for the save.
 3. Open a UsedPlus screen and use your normal FS25 controls. UI Scale is in the game's settings.
 
+In [Silo](https://github.com/HLLMR-VENTURES/silo), open the installed mod's details. Silo reads the repository URL from the ZIP and fills the **GitHub repo** field. Select **Link** once to confirm the source for update checks.
+
 For multiplayer, use matching copies of both mods in the session's mod set. The companion runs its UI code on clients.
 
 ## Coverage
