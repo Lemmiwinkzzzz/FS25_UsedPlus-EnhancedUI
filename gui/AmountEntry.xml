@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GUI onOpen="onOpen" onClose="onClose">
+    <GuiElement profile="newLayer"/>
+    <Bitmap profile="dialogFullscreenBg"/>
+    <GuiElement profile="dialogBg" id="dialogElement" size="460px 460px">
+        <Bitmap profile="baseReference" anchors="0 0 1 1" pivot="0 1" position="0px 0px" size="460px 460px" imageColor="0.026 0.032 0.029 1"/>
+        <Text profile="fs25_textDefault" id="upeCaption" anchors="0 0 1 1" pivot="0 1" position="16px -12px" size="428px 34px" textSize="23px" textBold="true" textAlignment="center"/>
+        <Text profile="fs25_textDefault" id="upeReadout" anchors="0 0 1 1" pivot="0 1" position="16px -54px" size="428px 45px" textSize="28px" textAlignment="right"/>
+        <Button profile="fs25_textDefault" id="upeDigit1" anchors="0 0 1 1" pivot="0 1" position="16px -112px" size="140px 52px" text="1" textAlignment="center" textSize="22px" handleFocus="true" onClick="onDigit"/>
+        <Button profile="fs25_textDefault" id="upeDigit2" anchors="0 0 1 1" pivot="0 1" position="160px -112px" size="140px 52px" text="2" textAlignment="center" textSize="22px" handleFocus="true" onClick="onDigit"/>
+        <Button profile="fs25_textDefault" id="upeDigit3" anchors="0 0 1 1" pivot="0 1" position="304px -112px" size="140px 52px" text="3" textAlignment="center" textSize="22px" handleFocus="true" onClick="onDigit"/>
+        <Button profile="fs25_textDefault" id="upeDigit4" anchors="0 0 1 1" pivot="0 1" position="16px -171px" size="140px 52px" text="4" textAlignment="center" textSize="22px" handleFocus="true" onClick="onDigit"/>
+        <Button profile="fs25_textDefault" id="upeDigit5" anchors="0 0 1 1" pivot="0 1" position="160px -171px" size="140px 52px" text="5" textAlignment="center" textSize="22px" handleFocus="true" onClick="onDigit"/>
+        <Button profile="fs25_textDefault" id="upeDigit6" anchors="0 0 1 1" pivot="0 1" position="304px -171px" size="140px 52px" text="6" textAlignment="center" textSize="22px" handleFocus="true" onClick="onDigit"/>
+        <Button profile="fs25_textDefault" id="upeDigit7" anchors="0 0 1 1" pivot="0 1" position="16px -230px" size="140px 52px" text="7" textAlignment="center" textSize="22px" handleFocus="true" onClick="onDigit"/>
+        <Button profile="fs25_textDefault" id="upeDigit8" anchors="0 0 1 1" pivot="0 1" position="160px -230px" size="140px 52px" text="8" textAlignment="center" textSize="22px" handleFocus="true" onClick="onDigit"/>
+        <Button profile="fs25_textDefault" id="upeDigit9" anchors="0 0 1 1" pivot="0 1" position="304px -230px" size="140px 52px" text="9" textAlignment="center" textSize="22px" handleFocus="true" onClick="onDigit"/>
+        <Button profile="fs25_textDefault" id="upeDigit0" anchors="0 0 1 1" pivot="0 1" position="160px -289px" size="140px 52px" text="0" textAlignment="center" textSize="22px" handleFocus="true" onClick="onDigit"/>
+        <Text profile="fs25_textDefault" id="upeKeypadHint" anchors="0 0 1 1" pivot="0 1" position="10px -351px" size="440px 27px" textSize="13px" textAlignment="center"/>
+        <Button profile="buttonBack" id="upeErase" anchors="0 0 1 1" pivot="0 1" position="10px -396px" size="139px 43px" text="$l10n_upeui_erase" textAutoWidth="false" inputAction="MENU_ACTIVATE" handleFocus="true" onClick="erase"/>
+        <Button profile="buttonBack" id="upeApply" anchors="0 0 1 1" pivot="0 1" position="153px -396px" size="148px 43px" text="$l10n_upeui_apply" textAutoWidth="false" inputAction="MENU_CANCEL" handleFocus="true" onClick="apply"/>
+        <Button profile="buttonBack" id="upeBack" anchors="0 0 1 1" pivot="0 1" position="306px -396px" size="144px 43px" text="$l10n_button_cancel" textAutoWidth="false" inputAction="MENU_BACK" handleFocus="true" onClick="cancel"/>
+    </GuiElement>
+</GUI>

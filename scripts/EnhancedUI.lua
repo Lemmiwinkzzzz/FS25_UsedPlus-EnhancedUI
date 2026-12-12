@@ -82,7 +82,7 @@ local function captureElement(layout, element, isPanel)
     end
 
     table.insert(layout.entries, entry)
-    if (kind == "button" and element.onClickCallback ~= nil) or kind == "multitextoption" or kind == "slider" then
+    if (kind == "button" and element.onClickCallback ~= nil) or kind == "multitextoption" or kind == "slider" or entry.isTextInput then
         table.insert(layout.buttons, element)
         layout.buttonSet[element] = true
     end
@@ -291,6 +291,7 @@ local function capturePage(page, root)
         return nil
     end
     arrangeFinanceDetails(layout, page)
+    EnhancedDashboard.arrange(layout, page)
     return layout
 end
 
@@ -305,7 +306,7 @@ local function captureDialog(root, panel)
     local panelX, panelY, right, top = panel:getBorders()
     local left, bottom = panelX, panelY
     for _, child in ipairs(panel.elements) do
-        if child.typeName == "ThreePartBitmap" or child.typeName == "BoxLayout" then
+        if child.visible ~= false and (child.typeName == "ThreePartBitmap" or child.typeName == "BoxLayout") then
             local x1, y1, x2, y2 = child:getBorders()
             left, bottom = math.min(left, x1), math.min(bottom, y1)
             right, top = math.max(right, x2), math.max(top, y2)
@@ -478,7 +479,7 @@ local function applyLayout(layout)
         return
     end
 
-    layout.pixelX, layout.pixelY = pixelX, pixelY
+    layout.pixelX, layout.pixelY, layout.uiScale = pixelX, pixelY, uiScale
     if layout.header ~= nil then
         layout.header:setVisible(false)
     end
@@ -500,10 +501,11 @@ end
 local function drawFocus(element)
     local left, bottom, right, top = element:getBorders()
     drawOutlineRect(left, bottom, right - left, top - bottom,
-        2 * g_pixelSizeX, 2 * g_pixelSizeY, 0.6, 0.8, 1, 1)
+        2 * g_pixelSizeX, 2 * g_pixelSizeY, 0.66, 0.91, 0.02, 1)
 end
 
 local function patchPage(page, layout)
+    local scope = EnhancedNavigation.attach(layout.root, page, layout, page)
     local previousFocus
     local keyboardNavigation = false
     local mouseX, mouseY
@@ -556,6 +558,7 @@ local function patchPage(page, layout)
             previousFocus = nil
             if layout ~= nil then
                 enableButtons(layout)
+                scope = EnhancedNavigation.attach(layout.root, page, layout, page)
             end
         end
         if layout ~= nil then
@@ -570,10 +573,12 @@ local function patchPage(page, layout)
     function page:update(dt)
         update(self, dt)
         if layout ~= nil and isActive() then
-            if layout.pixelX ~= g_pixelSizeX or layout.pixelY ~= g_pixelSizeY then
+            if layout.pixelX ~= g_pixelSizeX or layout.pixelY ~= g_pixelSizeY or layout.uiScale ~= getUiScale() then
                 applyLayout(layout)
             end
             restoreFocus()
+            EnhancedNavigation.refresh(scope)
+            EnhancedDashboard.attachFooter(g_gui.currentGui, scope)
         end
     end
 
@@ -646,18 +651,35 @@ end
 local function patchDialog(root, dialog, layout)
     enableButtons(layout)
     adaptDialogPositions(layout, dialog)
+    local scope
+    if root:getDescendantById("upeNavigationHint") then
+        EnhancedForms.install(root, dialog, root.name)
+        scope = EnhancedNavigation.attach(root, dialog, layout)
+        local panelDraw = layout.panel.draw
+        function layout.panel:draw(...)
+            local l,b,r,t = self:getBorders()
+            drawFilledRect(l,b,r-l,t-b,.020,.025,.021,1)
+            drawFilledRect(l,b,r-l,44 * (layout.yScale or layout.heightUnit),.013,.017,.014,1)
+            panelDraw(self, ...)
+        end
+    end
 
     local onOpen = root.onOpen
     function root:onOpen(...)
         onOpen(self, ...)
         applyLayout(layout)
+        if scope and g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then
+            local first = dialog.modeSelector or dialog.upeLoanAmount or dialog.backButton
+            if first and first:canReceiveFocus() then FocusManager:setFocus(first) end
+        end
     end
 
     local update = root.update
     function root:update(dt)
         update(self, dt)
         if g_gui.currentListener == root and FocusManager.currentGui == root.name then
-            if layout.pixelX ~= g_pixelSizeX or layout.pixelY ~= g_pixelSizeY then
+            EnhancedNavigation.refresh(scope)
+            if layout.pixelX ~= g_pixelSizeX or layout.pixelY ~= g_pixelSizeY or layout.uiScale ~= getUiScale() then
                 applyLayout(layout)
             end
             if g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then
@@ -683,6 +705,14 @@ local function patchDialog(root, dialog, layout)
                 drawFocus(focused)
             end
         end
+    end
+end
+
+function EnhancedLayouts.scaleAmountDialog(root, dialog)
+    local panel = root:getDescendantById("dialogElement")
+    if panel then
+        local layout = captureDialog(root, panel)
+        if layout then patchDialog(root, dialog, layout) end
     end
 end
 
@@ -732,6 +762,15 @@ local function patchView(root, controller, name)
 end
 
 if Gui ~= nil and Gui.loadGui ~= nil and not g_dedicatedServer then
+    local loadRec = Gui.loadGuiRec
+    if loadRec then
+        function Gui:loadGuiRec(xml, key, parent, target)
+            if key == "GUI" and isUsedPlusGui(parent.xmlFilename) then
+                EnhancedLayouts.apply(xml, parent.xmlFilename:gsub("\\", "/"))
+            end
+            return loadRec(self, xml, key, parent, target)
+        end
+    end
     local loadGui = Gui.loadGui
     function Gui:loadGui(path, name, controller, ...)
         local root = loadGui(self, path, name, controller, ...)

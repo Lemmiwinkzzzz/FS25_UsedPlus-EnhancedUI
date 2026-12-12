@@ -1,24 +1,31 @@
 # UsedPlus Enhanced UI for Farming Simulator 25
 
-A companion mod that makes UsedPlus screens and dialogs easier to read at the game's UI Scale setting. Finance & Searches fills the space beside the tab rail and above the bottom bar, with a larger three-column layout and room for descriptions to wrap. Custom dialogs scale proportionally within the safe area. Controller selection on the map hands focus directly to the native action list when it becomes available.
+An independent companion to UsedPlus. Finance & Searches uses the available space beside the game’s tabs, with the finance, marketplace and credit columns above the reference guide. Sale and search actions have individual click targets. The loan, credit report and vehicle purchase dialogs share a layout, focus treatment and window-local command bar.
 
 ## Install
 
-1. Enable [UsedPlus](https://github.com/Seamforge/FS25_UsedPlus/releases) installed as `FS25_UsedPlus.zip`.
-2. Download `FS25_UsedPlusEnhancedUI.zip` from the [releases page](https://github.com/Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI/releases). Replace the previous ZIP if installed and enable the companion for the save.
-3. Open a UsedPlus screen and use your normal FS25 controls. UI Scale is in the game's settings.
+1. Install and enable [UsedPlus](https://github.com/Seamforge/FS25_UsedPlus/releases) as `FS25_UsedPlus.zip`.
+2. Download **FS25_UsedPlusEnhancedUI.zip** from the [latest release](https://github.com/Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI/releases/latest). Place the ZIP directly in the FarmingSimulator2025 mods folder and enable both mods for the save. Replace an older copy of the addon.
+3. In multiplayer, the host and joining players need the same two mod versions. The addon includes its GitHub repository URL for Silo’s update checks.
 
-In [Silo](https://github.com/HLLMR-VENTURES/silo), open the installed mod's details. Silo reads the repository URL from the ZIP and fills the **GitHub repo** field. Select **Link** once to confirm the source for update checks.
+## Using the reviewed screens
 
-For multiplayer, put matching copies of both mods on the host or dedicated server and on each player’s computer. The host runs the purchase compatibility checks. Players’ computers handle layout and controller focus.
+| Control | Action |
+| --- | --- |
+| Left stick left / right | Move focus across fields |
+| D-pad up / down | Move to the field above or below |
+| D-pad left / right | Change a preset value or clear / select a collateral row |
+| A | Activate the focused control or open the loan amount keypad |
+| Y | Submit the loan or confirm an eligible purchase |
+| B | Cancel or close |
+| Dashboard | Y opens Take Loan, X opens Credit Report, and LB / RB change pages |
+| Loan amount keypad | D-pad selects a digit, A enters it, X erases, Y applies, and B cancels |
 
-## Coverage
+The loan amount accepts whole currency units between 1,000 and the current collateral limit. Keyboard users can type directly, use Tab or Shift+Tab to move focus, and use Ctrl+Enter to confirm. Select Lease to inspect the terms even with insufficient credit. UsedPlus still decides eligibility and Confirm stays disabled when the farm cannot lease.
 
-The companion adapts UsedPlus's custom dialog layouts, including vehicle and land purchases, loans, finance, listings, searches, repairs, service tools, and administration. Controls that UsedPlus inserts into stock FS25 menus use the native menu layout.
+The game’s UI Scale and safe area govern layout. Farmland selection retains the addon’s controller focus handoff to the map action list.
 
-The preview was checked against the shipped UsedPlus v2.14.2.5 ZIP and the upstream layouts at `c16fd64`. Simulations cover the Finance & Searches page and 37 dialogs at 1280 × 800, 1920 × 1080, 3440 × 1440, and 3840 × 2160, plus the map focus handoff and native text entry. Live FS25 checks are pending. Successful layout applications and map focus are recorded in `log.txt` with the prefix `[UsedPlus Enhanced UI]`.
-
-## Multiplayer purchase preview
+## Multiplayer purchase compatibility
 
 The host can resolve a store item by its installed mod package and XML path when another player uses a different mods folder. This runs through the shared store registry for vehicles, equipment, placeables, and other items that use that registry, regardless of which menu or mod requested the lookup. The host also sends authoritative farmland ownership changes to players when the normal ownership event has yet to carry the update.
 
@@ -28,10 +35,10 @@ Live multiplayer validation is pending. On a copy of a save, test a non-host pur
 
 ## Build the mod ZIP
 
-From the repository root, run:
+From the repository root, create a fresh archive with the following command.
 
 ```sh
-zip -X FS25_UsedPlusEnhancedUI.zip modDesc.xml icon.dds scripts/*.lua
+zip -X FS25_UsedPlusEnhancedUI.zip modDesc.xml icon.dds scripts/*.lua gui/*.xml
 ```
 
-The mod ZIP must have `modDesc.xml` at its root.
+The mod ZIP must have `modDesc.xml` at its root. GUI text, icons, account data, quotes, eligibility checks and transactions come from the installed UsedPlus and FS25. UsedPlus is by Seamforge and its contributors.

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="105">
     <author>Lemmiwinkzzzz</author>
-    <version>0.4.0.0</version>
+    <version>0.5.0.0</version>
     <!-- Silo reads the following GitHub URL for update checks.
          https://github.com/Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI -->
     <title>
@@ -10,12 +10,21 @@
     <description>
         <en>Scales UsedPlus menus and dialogs, improves controller focus, and adds multiplayer purchase compatibility. Requires FS25_UsedPlus.</en>
     </description>
+    <l10n>
+        <text name="upeui_amount"><en>Loan amount</en></text>
+        <text name="upeui_erase"><en>Erase</en></text>
+        <text name="upeui_apply"><en>Apply</en></text>
+    </l10n>
     <iconFilename>icon.dds</iconFilename>
     <multiplayer supported="true"/>
     <dependencies>
         <dependency>FS25_UsedPlus</dependency>
     </dependencies>
     <extraSourceFiles>
+        <sourceFile filename="scripts/ReviewedLayouts.lua"/>
+        <sourceFile filename="scripts/Dashboard.lua"/>
+        <sourceFile filename="scripts/FormControls.lua"/>
+        <sourceFile filename="scripts/Navigation.lua"/>
         <sourceFile filename="scripts/EnhancedUI.lua"/>
         <sourceFile filename="scripts/FarmlandFocus.lua"/>
         <sourceFile filename="scripts/PurchaseCompatibility.lua"/>
