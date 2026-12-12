@@ -10,8 +10,7 @@ The **UsedPlus Team** created the original mod and its financing, used-equipment
 - **Finance and marketplace.** The dashboard uses the space beside the menu tabs. Loans, credit reports and vehicle offers use a common layout, with actions at the bottom of each window.
 - **Controller navigation.** Use the left stick to move between fields and the D-pad to move vertically or change a value. Each window shows its own shortcuts.
 - **Oil service tank.** The fluid purchase window groups tank contents and refill options together. You can select a player-placed tank in Construction to sell it.
-
-In multiplayer, the addon also handles differences in players’ mod folder paths for purchases and synchronizes farmland ownership changes.
+- **Multiplayer.** Fixes several known bugs affecting vehicle purchases and how farmland ownership updates for other players.
 
 ## Installation
 
