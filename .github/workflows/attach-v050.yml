@@ -1,0 +1,28 @@
+name: Attach verified v0.5.0 mod
+on:
+  push:
+    branches: [release-asset-v0.5.0]
+permissions:
+  contents: write
+jobs:
+  attach:
+    if: github.repository == 'Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check and attach the installable mod ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --max-time 30 "https://raw.githubusercontent.com/${GH_REPO}/${GITHUB_SHA}/FS25_UsedPlusEnhancedUI.zip" -o FS25_UsedPlusEnhancedUI.zip
+          sha256sum -c <<'CHECKSUM'
+          5ad783f3088d199d85b7c25a86c4977df6dd66d9a1e6737325baea2e6556eb40  FS25_UsedPlusEnhancedUI.zip
+          CHECKSUM
+          unzip -tq FS25_UsedPlusEnhancedUI.zip
+          gh release upload v0.5.0 FS25_UsedPlusEnhancedUI.zip
+          mkdir verify
+          gh release download v0.5.0 --dir verify --pattern FS25_UsedPlusEnhancedUI.zip
+          cmp FS25_UsedPlusEnhancedUI.zip verify/FS25_UsedPlusEnhancedUI.zip
