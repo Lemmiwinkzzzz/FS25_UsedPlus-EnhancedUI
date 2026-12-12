@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GUI onOpen="onOpen" onClose="onClose">
+    <GuiElement profile="newLayer"/>
+    <Bitmap profile="dialogFullscreenBg"/>
+    <GuiElement id="dialogElement" profile="emptyPanel" anchors="0.5 0.5 0.5 0.5" pivot="0.5 0.5" hasFrame="false" size="820px 738px">
+        <Bitmap id="workshopSurface" profile="upeWorkshopSurface" size="820px 738px"/>
+        <Text id="heading" profile="upeWorkshopHeading" position="14px -5px" size="792px 38px" text="$l10n_upeui_workshop"/>
+        <Button id="repairTab" profile="upeWorkshopTab" position="14px -46px" onClick="selectRepair" text="$l10n_upeui_workshopRepair"/>
+        <Button id="tiresTab" profile="upeWorkshopTab" position="280px -46px" onClick="selectTires" text="$l10n_usedplus_button_tires"/>
+        <Button id="inspectionTab" profile="upeWorkshopTab" position="546px -46px" onClick="selectInspection" text="$l10n_upeui_workshopInspection"/>
+        <GuiElement id="repairBody" profile="upeWorkshopBody" onCreate="mountFragment"/>
+        <GuiElement id="tiresBody" profile="upeWorkshopBody" onCreate="mountFragment"/>
+        <GuiElement id="inspectionBody" profile="upeWorkshopBody" onCreate="mountFragment"/>
+        <GuiElement id="inspectionGate" profile="upeWorkshopBody">
+            <Bitmap profile="upeWorkshopSurface" imageColor="0.092 0.094 0.147 1" position="14px -58px" size="792px 132px"/>
+            <Text profile="upeWorkshopHeading" text="$l10n_usedplus_mrp_title" position="28px -66px" size="764px 34px" textSize="21px"/>
+            <Text id="inspectionQuote" profile="upeWorkshopText" position="28px -106px" size="764px 60px" textSize="16px" textWrap="true"/>
+        </GuiElement>
+        <Bitmap id="workshopFooter" profile="upeWorkshopSurface" position="0px -666px" size="820px 72px" imageColor="0.013 0.017 0.014 1"/>
+        <Text id="workshopHint" profile="upeWorkshopText" position="16px -669px" size="788px 23px" textSize="13px" textMaxWidth="788px"/>
+        <GuiElement id="repairActions" profile="upeWorkshopActions" onCreate="mountFragment"/>
+        <GuiElement id="tiresActions" profile="upeWorkshopActions" onCreate="mountFragment"/>
+        <GuiElement id="inspectionActions" profile="upeWorkshopActions" onCreate="mountFragment"/>
+        <GuiElement id="gateActions" profile="upeWorkshopActions">
+            <Button id="requestInspection" profile="buttonOK" anchors="0 0 1 1" pivot="0 1" position="354px 0px" size="256px 38px" textAutoWidth="false" handleFocus="true" text="$l10n_usedplus_button_inspect" onClick="inspect"/>
+            <Button id="gateBack" profile="buttonBack" anchors="0 0 1 1" pivot="0 1" position="622px 0px" size="166px 38px" textAutoWidth="false" handleFocus="true" text="$l10n_button_back" onClick="leave"/>
+        </GuiElement>
+    </GuiElement>
+    <GUIProfiles>
+        <Profile name="upeWorkshopSurface" extends="baseReference" with="anchorTopLeft">
+            <imageColor value="0.020 0.025 0.021 1"/>
+        </Profile>
+        <Profile name="upeWorkshopText" extends="fs25_textDefault" with="anchorTopLeft">
+            <textVerticalAlignment value="middle"/><textAlignment value="left"/>
+            <textLayoutMode value="resize"/><textMinSize value="11px"/>
+        </Profile>
+        <Profile name="upeWorkshopHeading" extends="upeWorkshopText">
+            <textBold value="true"/><textSize value="26px"/><textUpperCase value="true"/>
+        </Profile>
+        <Profile name="upeWorkshopTab" extends="baseReference" with="anchorTopLeft">
+            <drawChildrenLast value="true"/>
+            <size value="260px 36px"/><textSize value="17px"/><textBold value="true"/>
+            <textAlignment value="center"/><textVerticalAlignment value="middle"/>
+            <textColor value="1 1 1 1"/><textSelectedColor value="1 1 1 1"/>
+            <textFocusedColor value="1 1 1 1"/><textHighlightedColor value="1 1 1 1"/>
+            <textDisabledColor value="0.44 0.46 0.44 1"/>
+            <imageColor value="0.052 0.071 0.061 1"/><imageSelectedColor value="0.12 0.22 0.09 1"/>
+            <imageHighlightedColor value="0.10 0.14 0.10 1"/><imageFocusedColor value="0.10 0.14 0.10 1"/>
+            <imageDisabledColor value="0.035 0.042 0.037 1"/>
+            <handleFocus value="true"/><textAutoWidth value="false"/><fitToContent value="false"/>
+            <hasFrame value="false"/><iconSize value="0px 0px"/><gamepadIconSize value="0px 0px"/>
+        </Profile>
+        <Profile name="upeWorkshopBody" extends="emptyPanel" with="anchorTopLeft">
+            <position value="0px -86px"/><size value="820px 580px"/><visible value="false"/>
+        </Profile>
+        <Profile name="upeWorkshopActions" extends="emptyPanel" with="anchorTopLeft">
+            <position value="16px -695px"/><size value="788px 38px"/><visible value="false"/>
+        </Profile>
+    </GUIProfiles>
+</GUI>

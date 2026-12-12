@@ -156,16 +156,14 @@ local function arrangeOverview(layout, panel, panelEntry)
     end
 end
 
-local function translationIs(element, key)
-    return element.locaKey == key or element.locaKey == "$l10n_" .. key
-end
-
 local function fitRow(layout, parent, row)
     table.sort(row, function(a, b) return a.x < b.x end)
     for index, entry in ipairs(row) do
         local nextEntry = row[index + 1]
         local right = nextEntry and nextEntry.x or parent.size[1] / layout.widthUnit
         entry.width = right - entry.x - 6
+        local font = entry.textHeights.defaultTextSize
+        entry.height = math.min(font * 1.65, parent.size[2] / layout.heightUnit - entry.y)
         entry.fitSingleLine = true
     end
 end
@@ -173,6 +171,11 @@ end
 local function arrangeFinanceDetails(layout, page)
     local financeColumn = page.financeTableContainer.parent
     local rows, stats, byId = {}, {}, {}
+    -- Column, bottom and height within the Search Tier Information panel.
+    local tierInfo = {
+        localSearch={1,85,17}, regionalSearch={1,40,17}, nationalSearch={2,85,17},
+        localStats={1,60,23}, regionalStats={1,15,23}, nationalStats={2,60,23}, startFromShop={2,19,36}
+    }
     for _, entry in ipairs(layout.entries) do
         local element = entry.element
         if element.id ~= nil then
@@ -184,9 +187,9 @@ local function arrangeFinanceDetails(layout, page)
             local rowLabel = (parent.id or ""):match("^financeRow%d+$")
             local isFinanceHeader = parent.parent == financeColumn
             local rowHeader = (isFinanceHeader or parent.parent == page.searchTableContainer
-                or parent.parent == page.saleTableContainer) and (element.locaKey or ""):match("usedplus_fmf_header")
+                or parent.parent == page.saleTableContainer) and EnhancedDashboard.textKey(element):match("usedplus_fmf_header")
             if rowLabel or rowHeader then
-                if id:match("^financeRow%d+Item$") or (isFinanceHeader and translationIs(element, "usedplus_fmf_headerItem")) then
+                if id:match("^financeRow%d+Item$") or (isFinanceHeader and EnhancedDashboard.textKey(element) == "usedplus_fmf_headerItem") then
                     entry.x = entry.x + 10
                 end
                 rows[parent] = rows[parent] or {}
@@ -194,19 +197,34 @@ local function arrangeFinanceDetails(layout, page)
             elseif id:match("^lifetime%w+Text$") then
                 entry.x = entry.x + 13
                 stats[parent] = {}
-            elseif translationIs(element, "usedplus_fmf_startFromShop")
-                or translationIs(element, "usedplus_fmf_nationalStats")
-                or translationIs(element, "usedplus_fmf_regionalStats")
-                or translationIs(element, "usedplus_fmf_localStats") then
-                local width = parent.size[1] / layout.widthUnit
-                entry.width = math.min(width / 2 - 18, width - entry.x - 18)
-                entry.height = 24
-                entry.y = entry.y - 12
-                entry.textBox = true
+            else
+                local slot = tierInfo[EnhancedDashboard.textKey(element):match("^usedplus_fmf_(%w+)$")]
+                if slot then
+                    local columnWidth = parent.size[1] / layout.widthUnit / 2
+                    entry.x = slot[1] == 1 and 20 or columnWidth + 8
+                    entry.width, entry.y, entry.height = columnWidth-28, slot[2], slot[3]
+                    entry.textBox, entry.fitSingleLine = slot[3] > 17, slot[3] == 17
+                end
             end
-        elseif (element.id or ""):match("^tier%u%w+Bg$") then
-            entry.y = entry.y - 5
         end
+    end
+
+    -- Use the actual label and its cell to position the current tier marker.
+    -- The row below Very Poor also contains the assets figure.
+    for _, name in ipairs({"Excellent", "Good", "Fair", "Poor", "VeryPoor"}) do
+        local label, marker = byId["tier" .. name .. "Text"], byId["tier" .. name .. "Bg"]
+        if label and marker then
+            local nextColumn = name == "Excellent" or name == "Good" or name == "Fair"
+            local right = nextColumn and byId.tierPoorText and byId.tierPoorText.x - 10
+                or label.element.parent.size[1] / layout.widthUnit - 14
+            label.width, label.height, label.fitSingleLine = right-label.x, 15, true
+            marker.x, marker.y, marker.width, marker.height = label.x-6, label.y+1, 3, 13
+        end
+    end
+    local assets = byId.assetsText
+    if assets then
+        assets.width = assets.element.parent.size[1] / layout.widthUnit - assets.x - 14
+        assets.height, assets.fitSingleLine = 15, true
     end
 
     for parent, row in pairs(rows) do
@@ -239,17 +257,6 @@ local function arrangeFinanceDetails(layout, page)
                 label.x, label.y = background.x + 4, background.y
                 label.width, label.height = background.width - 8, background.height
                 label.centerInButton, label.fitSingleLine = true, true
-            end
-        end
-        -- Use the recovered room between the interest and deal totals.
-        local deals = byId.dealsCountText
-        if deals ~= nil then
-            local amount = math.min(20, shift * 0.6)
-            deals.x = deals.x + amount
-            for _, entry in ipairs(layout.entries) do
-                if entry.element.parent == deals.element.parent and translationIs(entry.element, "usedplus_fmf_dealsLabel") then
-                    entry.x = entry.x + amount
-                end
             end
         end
     end
@@ -373,25 +380,29 @@ local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY)
                 element[field] = {value[1] * xScale, value[2] * yScale}
             end
         end
-        element:setPosition(x, y)
-        element:setSize(width, height)
-
+        if entry.textBox or entry.fitSingleLine then
+            element.textAutoWidth, element.textAutoHeight, element.clipping = false, false, true
+        end
         if entry.textBox and TextElement ~= nil then
             element.textMaxWidth = width
-            element.textVerticalAlignment = TextElement.VERTICAL_ALIGNMENT.TOP
+            element.textVerticalAlignment = entry.wrapRowName and TextElement.VERTICAL_ALIGNMENT.MIDDLE or TextElement.VERTICAL_ALIGNMENT.TOP
             element.textLayoutMode = TextElement.LAYOUT_MODE.RESIZE
             element.textMinSize = element.defaultTextSize * 0.5
-            element.textMaxNumLines = math.max(1, math.floor(height / (element.defaultTextSize * 1.1)))
+            element.textMaxNumLines = math.max(1, math.floor(height / (element.defaultTextSize * (element.textLineHeightScale or 1.1))))
+            if entry.wrapRowName then element.textMaxNumLines = math.min(2, element.textMaxNumLines) end
         elseif entry.fitSingleLine and TextElement ~= nil then
             element.textMaxWidth = width
             element.textLayoutMode = TextElement.LAYOUT_MODE.RESIZE
             element.textMinSize = element.defaultTextSize * 0.5
             element.textMaxNumLines = 1
+            element.textVerticalAlignment = TextElement.VERTICAL_ALIGNMENT.MIDDLE
             if entry.centerInButton then
                 element.textAlignment = RenderText.ALIGN_CENTER
                 element.textVerticalAlignment = TextElement.VERTICAL_ALIGNMENT.MIDDLE
             end
         end
+        element:setPosition(x, y)
+        element:setSize(width, height)
 
         -- Editable fields keep their native text, caret and input handling.
         if not entry.isTextInput and entry.textHeights ~= nil and element.sourceText ~= nil and element.setTextInternal ~= nil then
@@ -505,6 +516,7 @@ local function drawFocus(element)
 end
 
 local function patchPage(page, layout)
+    EnhancedCredit.attach(layout.root, page)
     local scope = EnhancedNavigation.attach(layout.root, page, layout, page)
     local previousFocus
     local keyboardNavigation = false
@@ -557,6 +569,7 @@ local function patchPage(page, layout)
             layout = capturePage(self, self.elements[1])
             previousFocus = nil
             if layout ~= nil then
+                EnhancedCredit.attach(layout.root, self)
                 enableButtons(layout)
                 scope = EnhancedNavigation.attach(layout.root, page, layout, page)
             end
@@ -648,18 +661,31 @@ local function adaptDialogPositions(layout, dialog)
     end
 end
 
+local function offerFocus(dialog)
+    for _, button in ipairs({dialog.tierQuickButton, dialog.tierStandardButton, dialog.tierComprehensiveButton,
+        dialog.inspectButton, dialog.cancelButton}) do
+        if button:getIsActive() and button:canReceiveFocus() then return button end
+    end
+end
+
 local function patchDialog(root, dialog, layout)
+    -- dialogBg draws its own frame after its children, including any replacement
+    -- footer. The keypad uses the same profile without the three background slices.
+    layout.panel.hasFrame = false
     enableButtons(layout)
     adaptDialogPositions(layout, dialog)
     local scope
     if root:getDescendantById("upeNavigationHint") then
         EnhancedForms.install(root, dialog, root.name)
         scope = EnhancedNavigation.attach(root, dialog, layout)
+    end
+    if scope or layout.panel.name == "upeMaintenancePanel" then
         local panelDraw = layout.panel.draw
         function layout.panel:draw(...)
             local l,b,r,t = self:getBorders()
             drawFilledRect(l,b,r-l,t-b,.020,.025,.021,1)
-            drawFilledRect(l,b,r-l,44 * (layout.yScale or layout.heightUnit),.013,.017,.014,1)
+            local footerHeight = scope and scope.tank and 53 or 44
+            drawFilledRect(l,b,r-l,footerHeight * (layout.yScale or layout.heightUnit),.013,.017,.014,1)
             panelDraw(self, ...)
         end
     end
@@ -669,7 +695,8 @@ local function patchDialog(root, dialog, layout)
         onOpen(self, ...)
         applyLayout(layout)
         if scope and g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then
-            local first = dialog.modeSelector or dialog.upeLoanAmount or dialog.backButton
+            local first = dialog.modeSelector or dialog.upeLoanAmount or dialog.fluidTypeOption or dialog.backButton
+            if scope.offer then first = offerFocus(dialog) end
             if first and first:canReceiveFocus() then FocusManager:setFocus(first) end
         end
     end
@@ -684,7 +711,10 @@ local function patchDialog(root, dialog, layout)
             end
             if g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then
                 local focused = FocusManager:getFocusedElement()
-                if focused == nil or not focused:canReceiveFocus() then
+                if scope and scope.offer and (not focused or not focused:getIsActive() or not focused:canReceiveFocus()) then
+                    local nextButton = offerFocus(dialog)
+                    if nextButton then FocusManager:setFocus(nextButton) end
+                elseif focused == nil or not focused:canReceiveFocus() then
                     for _, button in ipairs(layout.buttons) do
                         if button:canReceiveFocus() and FocusManager:setFocus(button) then
                             break
@@ -708,7 +738,7 @@ local function patchDialog(root, dialog, layout)
     end
 end
 
-function EnhancedLayouts.scaleAmountDialog(root, dialog)
+function EnhancedLayouts.scaleAddonDialog(root, dialog)
     local panel = root:getDescendantById("dialogElement")
     if panel then
         local layout = captureDialog(root, panel)
@@ -751,6 +781,7 @@ local function patchView(root, controller, name)
     end
     local panel = root:getDescendantById("dialogElement")
     if panel ~= nil and panel.parent == root then
+        EnhancedCredit.attach(root, controller)
         local layout = captureDialog(root, panel)
         if layout ~= nil then
             patchDialog(root, controller, layout)

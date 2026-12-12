@@ -29,6 +29,7 @@ local function installLoan(root, dialog)
     local field = root:getDescendantById("upeLoanAmount")
     if not field or not dialog.populateLoanAmountOptions or not dialog.calculatePayments then return end
     dialog.upeLoanAmount = field
+    dialog.upeLimitLabel = root:getDescendantById("upeMaxLoanLabel")
     local populate, display, setFarm = dialog.populateLoanAmountOptions, dialog.updateDisplay, dialog.setFarmId
     function dialog:setFarmId(...)
         self.upeAmountRaw = nil
@@ -90,14 +91,15 @@ function EnhancedForms.openAmount(dialog)
     if keypad == nil or not g_gui.guis[keypadName] then
         local class = {}
         local mt = Class(class, MessageDialog)
-        function class:onDigit(button)
-            local digit = button.id:match("^upeDigit(%d)$")
-            if digit then
-                if self.replace then self.raw = "" end
-                self.replace = false
-                if #self.raw < 12 then self.raw = self.raw .. digit end
-                self:refresh()
-            end
+        function class:enterDigit(digit)
+            if self.replace then self.raw = "" end
+            self.replace = false
+            if #self.raw < 12 then self.raw = self.raw .. digit end
+            self:refresh()
+        end
+        for number = 0, 9 do
+            local digit = tostring(number)
+            class["onDigit" .. digit] = function(self) self:enterDigit(digit) end
         end
         function class:erase()
             self.raw = self.replace and "" or self.raw:sub(1, -2)
@@ -127,20 +129,56 @@ function EnhancedForms.openAmount(dialog)
         keypad = MessageDialog.new(nil, mt)
         local root = g_gui:loadGui(directory .. "gui/AmountEntry.xml", keypadName, keypad)
         if not root then keypad = nil; return end
-        for _, id in ipairs({"upeReadout","upeApply","upeDigit1","upeErase","upeBack","upeCaption"}) do
+        for _, id in ipairs({"upeReadout","upeApply","upeDigit1","upeErase","upeBack","upeCaption","upeLimit"}) do
             keypad[id] = root:getDescendantById(id)
         end
-        EnhancedLayouts.scaleAmountDialog(root, keypad)
+        EnhancedLayouts.scaleAddonDialog(root, keypad)
         EnhancedNavigation.attachKeypad(root, keypad)
     end
     keypad.owner, keypad.replace = dialog, true
     local raw = tostring(dialog.upeAmountRaw or dialog.loanAmount or "")
     keypad.raw = tostring(amountValue(raw, dialog.maxLoanAmount) or raw)
     keypad.upeCaption:setText(g_i18n:getText("upeui_amount"))
+    local limit = dialog.upeLimitLabel and dialog.maxLoanText
+    keypad.upeLimit:setText(limit and (dialog.upeLimitLabel:getText() .. " " .. limit:getText()) or "")
     g_gui:showDialog(keypadName)
+end
+
+local function installUsedOffer(dialog)
+    local original = dialog.updateDisplay
+    if not original or not dialog.warningText or not dialog.expirationText then return end
+    local normalWarning = dialog.warningText:getText()
+    function dialog:updateDisplay(...)
+        local listing = self.listing
+        if not listing then return original(self, ...) end
+        -- The same controller serves implements, powered vehicles and unrelated
+        -- searches. Upstream only writes the expiry when a search is supplied.
+        self.warningText:setText(normalWarning)
+        self.expirationText:setText("—")
+        local previous = self.search
+        if previous == nil and listing.foundMonth ~= nil and listing.expirationMonths ~= nil then
+            local id = listing.searchId or (listing.usedPlusData and listing.usedPlusData.searchId)
+            local caller = self.callbackTarget
+            local search = caller and caller.search
+            if id and caller and caller.getSearchById then search = caller:getSearchById(id) end
+            if id and search and search.id == id and search.farmId == self.farmId then
+                self.search = search
+            end
+        end
+        -- Make the actual search available for this synchronous display update
+        -- only. Leave payment, ordering and navigation callbacks as supplied.
+        local ok, result = pcall(original, self, ...)
+        self.search = previous
+        if not ok then error(result) end
+        if self.isPoweredVehicle == false and self.warningText.visible then
+            self.warningBg:setVisible(true)
+        end
+        return result
+    end
 end
 
 function EnhancedForms.install(root, controller, name)
     if name == "TakeLoanDialog" then installLoan(root, controller)
-    elseif name == "UnifiedPurchaseDialog" then installLease(root, controller) end
+    elseif name == "UnifiedPurchaseDialog" then installLease(root, controller)
+    elseif name == "UsedVehiclePreviewDialog" then installUsedOffer(controller) end
 end

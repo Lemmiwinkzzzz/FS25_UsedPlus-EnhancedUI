@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="105">
     <author>Lemmiwinkzzzz</author>
-    <version>0.5.0.0</version>
+    <version>0.6.1.0</version>
     <!-- Silo reads the following GitHub URL for update checks.
          https://github.com/Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI -->
     <title>
@@ -14,6 +14,11 @@
         <text name="upeui_amount"><en>Loan amount</en></text>
         <text name="upeui_erase"><en>Erase</en></text>
         <text name="upeui_apply"><en>Apply</en></text>
+        <text name="upeui_workshop"><en>Vehicle Workshop</en></text>
+        <text name="upeui_workshopRepair"><en>Repair</en></text>
+        <text name="upeui_workshopInspection"><en>Inspection</en></text>
+        <text name="upeui_workshopQuote"><en>The mechanic will inspect your vehicle for %s. The report covers engine, hydraulic, and electrical reliability.</en></text>
+        <text name="upeui_workshopCached"><en>Vehicle condition unchanged since the last inspection. View the previous report at no charge.</en></text>
     </l10n>
     <iconFilename>icon.dds</iconFilename>
     <multiplayer supported="true"/>
@@ -23,10 +28,14 @@
     <extraSourceFiles>
         <sourceFile filename="scripts/ReviewedLayouts.lua"/>
         <sourceFile filename="scripts/Dashboard.lua"/>
+        <sourceFile filename="scripts/CreditAppearance.lua"/>
         <sourceFile filename="scripts/FormControls.lua"/>
         <sourceFile filename="scripts/Navigation.lua"/>
+        <sourceFile filename="scripts/OilTank.lua"/>
         <sourceFile filename="scripts/EnhancedUI.lua"/>
         <sourceFile filename="scripts/FarmlandFocus.lua"/>
+        <sourceFile filename="scripts/DealerTires.lua"/>
+        <sourceFile filename="scripts/VehicleWorkshop.lua"/>
         <sourceFile filename="scripts/PurchaseCompatibility.lua"/>
     </extraSourceFiles>
 </modDesc>

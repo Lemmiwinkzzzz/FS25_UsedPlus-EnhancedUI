@@ -55,6 +55,11 @@ local function cycle(el, sign)
 end
 
 local function adjust(s, el, direction)
+    if s.workshop then return s.dialog:stepSelection(el, direction) end
+    if s.offer and el and (el.id or ""):match("^tier%a+Button$") then
+        move(s, direction, 0) -- browsing an inspection quote must never order it
+        return
+    end
     local row = tonumber(((el and el.id) or ""):match("^assetBtn(%d+)$"))
     if row and s.dialog.eligibleAssets then
         local asset = s.dialog.eligibleAssets[(s.dialog.pageOffset or 0)+row]
@@ -108,6 +113,14 @@ local function process(s, action, value, analog)
         else return false end
         return true
     end
+    if s.workshop or s.offer then
+        if action == InputAction.MENU_BACK then
+            if s.workshop then s.dialog:leave() else runButton(s.dialog.cancelButton) end
+            return true
+        end
+        if action == InputAction.MENU_ACTIVATE then runButton(s.secondary); return true end
+        if pad and action == InputAction.MENU_CANCEL then runButton(s.primary); return true end
+    end
     if s.page then
         if pad and action == InputAction.MENU_CANCEL then
             for _, info in ipairs(s.page:getMenuButtonInfo() or {}) do
@@ -134,6 +147,20 @@ end
 
 local function hint(s, pad, el)
     if s.keypad then return pad and "LS ↔  Move across     D-pad  Choose key     A  Enter digit" or "Arrows  Choose key     0–9  Type     Space  Enter digit" end
+    if s.tank then
+        if pad then return "Left stick left/right  Switch field     D-pad up/down  Move\nD-pad left/right  Change value     A  Select" end
+        return "Tab / Shift+Tab  Focus     Up / Down  Move\nLeft / Right  Change value     Enter  Select"
+    end
+    if s.workshop or s.offer then
+        local text = pad and "LS ↔  Focus across     D-pad ↕  Move" or "Tab / Shift+Tab  Focus     ↑↓  Move"
+        local id = el and el.id or ""
+        if s.workshop and (id:match("^repair_quickButton") or id:match("^tires_.*Button$") and el ~= s.primary and el ~= s.dialog.forms.tires.cancelButton) then
+            text = text .. (pad and "     D-pad ↔  Change choice" or "     ←→  Change choice")
+        elseif s.offer and id:match("^tier%a+Button$") then
+            text = text .. (pad and "     D-pad ↔  Browse" or "     ←→  Browse")
+        end
+        return text .. (pad and "     A  Select" or "     Enter  Select")
+    end
     if not s.primary and not s.page then return "" end
     local text = pad and "LS ↔  Move across     D-pad ↕  Move" or "Tab / Shift+Tab  Focus     ↑↓  Move"
     if not el or not s.members[el] then return text end
@@ -169,7 +196,7 @@ local function refresh(s)
             s.primary:setText(s.primaryText)
         else
             s.primary.hideKeyboardGlyph = true
-            s.primary.inputActionName = nil
+            s.primary.inputActionName, s.primary.keyDisplayText = nil, nil
             s.primary.hasLoadedInputGlyph = false
             s.primary:setText("Ctrl+Enter  " .. s.primaryText)
         end
@@ -186,7 +213,9 @@ local function dress(el)
     if el.upeDressed or not el.draw then return end
     local id = el.id or ""
     local discrete = (el.typeName or ""):lower() == "multitextoption"
-    local hit = id:match("Row%d+Hit$") or id:match("^assetBtn%d+$")
+    local hit = id:match("Row%d+Hit$") or id:match("^assetBtn%d+$") or id:match("^tier%a+Button$")
+        or id:match("^repair_quickButton") or id == "tires_retreadButton"
+        or id == "tires_normalButton" or id == "tires_qualityButton"
     local face = id:match("Btn$") or id:match("^upeDigit%d$") or id == "upeLoanAmount"
     if not (hit or face or discrete) then return end
     el.upeDressed = true
@@ -194,7 +223,7 @@ local function dress(el)
     function el:draw(...)
         local l,b,r,t = self:getBorders()
         local hot = self:getIsFocused() or self:getIsHighlighted()
-        if face and id ~= "upeLoanAmount" then
+        if face and id ~= "upeLoanAmount" and not id:match("^upeDigit%d$") then
             local red, green, blue = .052,.071,.061
             if id:find("Accept") or id == "paySelectedBtn" then red,green,blue = .039,.115,.071
             elseif id:find("Decline") or id:find("Cancel") then red,green,blue = .12,.058,.054 end
@@ -233,10 +262,37 @@ function EnhancedNavigation.attach(root, dialog, layout, page)
     local s = createScope(root, dialog, layout.buttons, page)
     s.hint = root:getDescendantById("upeNavigationHint")
     if not page then
-        s.primary = dialog.confirmButton or dialog.acceptButton
+        s.offer = root.name == "UsedVehiclePreviewDialog"
+        s.secondary = s.offer and dialog.inspectButton or nil
+        s.primary = dialog.buyAsIsButton or dialog.confirmButton or dialog.acceptButton
+        if root.name == "FluidPurchaseDialog" then
+            s.tank, s.primary = true, dialog.purchaseButton
+        end
         s.primaryText = s.primary and s.primary:getText()
     end
     return s
+end
+
+function EnhancedNavigation.attachWorkshop(root, dialog, controls)
+    for _, el in ipairs(controls) do el:setHandleFocus(true) end
+    local scope = createScope(root, dialog, controls)
+    scope.workshop, scope.hint, scope.captions = true, dialog.workshopHint, {}
+    local update = root.update
+    function root:update(dt)
+        update(self, dt)
+        EnhancedNavigation.refresh(scope)
+    end
+    return scope
+end
+
+function EnhancedNavigation.workshopPage(scope, primary, secondary)
+    scope.primary, scope.secondary = primary, secondary
+    if primary then
+        scope.captions[primary] = scope.captions[primary] or primary:getText()
+        scope.primaryText = scope.captions[primary]
+    end
+    scope.pad = nil
+    refresh(scope)
 end
 
 function EnhancedNavigation.attachKeypad(root, dialog)
@@ -293,7 +349,7 @@ if Gui and Gui.onMenuInput and not g_dedicatedServer then
                 end
                 return true
             elseif s.keypad and unicode and unicode >= 48 and unicode <= 57 then
-                if isDown then s.dialog:onDigit({id = "upeDigit"..string.char(unicode)}) end
+                if isDown then s.dialog:enterDigit(string.char(unicode)) end
                 return true
             end
         end

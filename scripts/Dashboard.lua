@@ -1,5 +1,9 @@
 EnhancedDashboard = {}
 
+function EnhancedDashboard.textKey(element)
+    return (element.name or ""):match("^usedplus_fmf_.+") or ""
+end
+
 function EnhancedDashboard.arrange(layout, page)
     local container = layout.container
     local overview, body, footer = container.elements[2], container.elements[3], container.elements[4]
@@ -40,20 +44,22 @@ function EnhancedDashboard.arrange(layout, page)
             usedplus_fmf_totalOwed=0, usedplus_fmf_monthlyLabel=1, usedplus_fmf_interestLabel=2, usedplus_fmf_dealsLabel=3}
         for _, el in ipairs(metrics.elements) do
             local e = byElement[el]
-            local index = metricNames[el.id or ""] or metricNames[(el.locaKey or ""):gsub("^%$l10n_", "")]
+            local index = metricNames[el.id or ""] or metricNames[EnhancedDashboard.textKey(el)]
             if index then
                 e.x, e.width = 9+index*summary.width/4, summary.width/4-12
-                e.y = el.id and 32 or 51
-                e.height, e.fitSingleLine = 18, true
+                e.y, e.height = el.id and 32 or 52, el.id and 19 or 16
+                e.fitSingleLine = true
+            elseif el == page.paySelectedBtn or el == page.infoSelectedBtn or (el.id or ""):match("BtnBg$") or (el.id or ""):match("BtnText$") then
+                e.y, e.height = 2, 27
             elseif el.typeName == "Bitmap" and not el.id then e.height = summary.height end
         end
     end
-    local saleStops, searchStops = {4,107,177,235,273,325}, {4,132,212,276,342,422}
+    local saleStops, searchStops = {4,112,186,228,285,325}, {4,132,212,276,342,422}
     local fields = {Item=1, Status=2, Price=2, Tier=3, Offers=4, Chance=4, Time=5}
     local actions = {Accept={328,46}, Decline={377,46}, Info={427,30}, Cancel={462,32}}
     local function cells(el, stops, isSale)
         local e = byElement[el]
-        local suffix = (el.id or ""):match("^%a+Row%d+(%a+)$") or (el.locaKey or ""):match("fmf_header(%a+)")
+        local suffix = (el.id or ""):match("^%a+Row%d+(%a+)$") or EnhancedDashboard.textKey(el):match("fmf_header(%a+)")
         if fields[suffix] then
             local col = fields[suffix]
             e.x, e.width, e.fitSingleLine = stops[col], stops[col+1]-stops[col]-3, true
@@ -80,15 +86,42 @@ function EnhancedDashboard.arrange(layout, page)
     local stats = body.elements[3]
     stretch(stats, (total-financeWidth-marketWidth-20)/byElement[stats].width, 1)
     byElement[stats].x = financeWidth+marketWidth+20
+    local score, rating, adjustment = byElement[page.creditScoreValueText], byElement[page.creditRatingText], byElement[page.interestAdjustText]
+    if score and rating and adjustment then
+        score.y, score.width, score.height, score.fitSingleLine = 91, rating.x-score.x-8, 50, true
+        rating.y, rating.height, adjustment.y, adjustment.height = 115, 25, 93, 20
+    end
     for _, e in ipairs(layout.entries) do
         local el = e.element
-        local title = (el.locaKey or ""):match("fmf_section%u")
-        if title and el.parent and byElement[el.parent] then
-            e.width = byElement[el.parent].width-e.x-7
+        local parent = byElement[el.parent]
+        local title = EnhancedDashboard.textKey(el):match("fmf_section%u") or el == page.statsSectionHeaderText
+        if title and parent then
+            e.width, e.y, e.height = parent.width-e.x-7, 0, parent.height
             e.fitSingleLine = true
             if el.setTextColor then el:setTextColor(.035,.047,.04,1) end
         elseif el == page.saleEmptyText or el == page.searchEmptyText or el == page.financeEmptyText then
-            e.x, e.width, e.fitSingleLine = 8, byElement[el.parent].width-16, true
+            e.x, e.width, e.fitSingleLine = 8, parent.width-16, true
+            e.height = math.min(parent.height-e.y, e.textHeights.defaultTextSize*1.65)
+        elseif parent and (el.id or ""):match("Row%d+Item$") then
+            e.y, e.height = 1, parent.height-2
+            e.textBox, e.wrapRowName = true, true
+        elseif parent and el.typeName == "Text" and not e.textBox then
+            -- Many authored captions have only a position, hence inherit an entire
+            -- panel's size. Bound even the short/empty strings before data arrives.
+            local right = parent.width-4
+            for _, other in ipairs(el.parent.elements) do
+                local cell = byElement[other]
+                if cell and other.typeName == "Text" and cell.x > e.x and math.abs(cell.y-e.y) < 1 then
+                    right = math.min(right, cell.x-3)
+                end
+            end
+            e.width = math.max(1, e.fitSingleLine and math.min(e.width, right-e.x) or right-e.x)
+            if not e.fitSingleLine then
+                e.height = math.max(1, math.min(e.height, e.textHeights.defaultTextSize*1.65, parent.height-e.y))
+            elseif not e.centerInButton then
+                e.height = math.min(e.height, parent.height-e.y)
+            end
+            e.fitSingleLine = true
         end
     end
 end

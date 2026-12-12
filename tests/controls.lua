@@ -129,7 +129,7 @@ dofile("scripts/FormControls.lua")
 Class=function(c,base) setmetatable(c,{__index=base});return {__index=c} end
 MessageDialog={new=function(_,mt)return setmetatable({},mt)end,onOpen=function()end,onClose=function()end,
     close=function(self) self:onClose();g_gui.currentListener=root end}
-EnhancedLayouts={scaleAmountDialog=function()end}
+EnhancedLayouts={scaleAddonDialog=function()end}
 g_i18n={getText=function(_,key)return key end}
 g_gui.guis={}
 function g_gui:loadGui(filename,name,owner)
@@ -146,10 +146,17 @@ inputMode=1;loan.maxLoanAmount=27000
 loan.upeAmountRaw="1000.5"
 EnhancedForms.openAmount(loan)
 assert(padView.upeApply.disabled)
-padView:onDigit({id="upeDigit1"});padView:onDigit({id="upeDigit2"})
-padView:onDigit({id="upeDigit3"});padView:onDigit({id="upeDigit4"});padView:onDigit({id="upeDigit5"})
+padView:onDigit1();padView:onDigit2()
+padView:onDigit3();padView:onDigit4();padView:onDigit5()
 padView:erase();assert(padView.raw=="1234");padView:apply()
 assert(loan.loanAmount==1234 and padView.owner==nil and g_gui.currentListener==root)
-EnhancedForms.openAmount(loan);padView:onDigit({id="upeDigit9"});padView:cancel()
+EnhancedForms.openAmount(loan);padView:onDigit9();padView:cancel()
 assert(loan.loanAmount==1234)
+loan.maxLoanAmount = 0
+EnhancedForms.openAmount(loan)
+padView:onDigit1(); padView:onDigit0(); padView:onDigit0(); padView:onDigit0()
+assert(padView.upeReadout:getText()=="1000" and padView.upeApply.disabled)
+padView:apply()
+assert(padView.owner==loan and loan.loanAmount==1234)
+padView:cancel()
 print("Passed keypad replace, erase, apply, cancel and repeat-open checks.")

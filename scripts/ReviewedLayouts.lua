@@ -62,14 +62,20 @@ local function section(parent, key, x, y, w, h, title)
     return n
 end
 
-local function base(tree, w, h, title)
+local function plainDialogPanel(tree, w, h)
     local panel = assert(tree.items.dialogElement)
     panel.changes.size = pair(w, h)
-    -- Use the neutral panel/foot surface drawn by the addon. FS25's bottom slice
-    -- carries an accent under the buttons that would extend past the new footer.
+    panel.changes.profile, panel.changes.hasFrame = "emptyPanel", "false"
+    panel.changes.anchors, panel.changes.pivot = "0.5 0.5 0.5 0.5", "0.5 0.5"
+    panel.changes.position, panel.changes.absoluteSizeOffset = pair(0, 0), pair(0, 0)
     for _, name in ipairs({"fs25_dialogBgMiddle", "fs25_dialogBgTop", "fs25_dialogBgBottom"}) do
         panel.items[name].changes.visible = "false"
     end
+    return panel
+end
+
+local function base(tree, w, h, title)
+    local panel = plainDialogPanel(tree, w, h)
     local content = place(panel, "fs25_dialogContentContainer", 0, 0, w, h)
     place(content, title, 16, 9, w - 32, 40, 28, "center")
     local bar = panel.items.fs25_dialogButtonBox
@@ -129,7 +135,7 @@ local function loan(tree)
     -- The upstream controller exposes maxLoanText by ID. Move that binding to the config panel.
     coll.items.maxLoanText.changes.id, coll.items.maxLoanText.changes.visible = "upeFormerMaximum", "false"
     coll.items.tl_maxLoan.changes.visible = "false"
-    box(add(config, "Text", {profile = "tlMaxLabel", text = coll.items.tl_maxLoan.text}), 14, 110, 246, 32, 16)
+    box(add(config, "Text", {profile = "tlMaxLabel", id = "upeMaxLoanLabel", text = coll.items.tl_maxLoan.text}), 14, 110, 246, 32, 16)
     box(add(config, "Text", {profile = "tlMaxValue", id = "maxLoanText"}), 265, 110, 211, 32, 19, "right")
     local pay = section(content, "tlPaymentSection", 513, 475, 495, 152, "tl_sectionPayment")
     for i, item in ipairs({{"monthly","monthlyPaymentText"}, {"total","totalPaymentText"},
@@ -246,7 +252,128 @@ local function report(tree)
     place(history, "histogramLegendText", 14, 81, 475, 25, 14, "center")
 end
 
-local layouts = {TakeLoanDialog=loan, CreditReportDialog=report, UnifiedPurchaseDialog=purchase}
+-- FS25 localizes Text elements during load and clears locaKey on setText.
+-- The native name is retained when the menu clones the frame.
+local function nameDashboardLabels(node, xml)
+    for _, child in ipairs(node.children) do
+        local key = child.tag == "Text" and child.text and child.text:match("^%$l10n_(usedplus_fmf_.+)$")
+        if key and not getXMLString(xml, child.path .. "#name") then child.changes.name = key end
+        nameDashboardLabels(child, xml)
+    end
+end
+
+local function maintenance(tree)
+    local panel = plainDialogPanel(tree, 720, 650)
+    local content = assert(panel.items.fs25_dialogContentContainer)
+    local bar = assert(panel.items.fs25_dialogButtonBox)
+    local close = assert(bar.items.closeButton)
+    box(content, 0, 0, 720, 602)
+    box(bar, 535, 604, 169, 42)
+    bar.changes.alignmentX, bar.changes.alignmentY = "right", "middle"
+    bar.changes.flowDirection, bar.changes.elementSpacing = "horizontal", "0px"
+    close.changes.anchors, close.changes.pivot = "0 0 0 0", "0 0"
+    close.changes.size, close.changes.margin, close.changes.absoluteSizeOffset = pair(169, 42), "0px 0px 0px 0px", pair(0,0)
+    close.changes.textAutoWidth, close.changes.clipping = "false", "true"
+    close.changes.fitToContent, close.changes.textLayoutMode = "false", "resize"
+    close.changes.textMaxWidth, close.changes.textMinSize = "95px", "11px"
+    close.changes.inputAction = "MENU_BACK"
+    panel.changes.name = "upeMaintenancePanel"
+end
+
+local function usedOffer(tree)
+    local content = base(tree, 1000, 561, "titleText")
+    local vehicle = section(content, "uvpSectionContainer", 12, 52, 976, 163, "uvp_sectionVehicle")
+    local details = assert(vehicle.children[3])
+    box(details, 12, 34, 952, 123)
+    place(details, "vehicleImage", 50, 0, 122, 122)
+    place(details, "vehicleNameText", 251, 4, 682, 37, 23)
+    place(details, "uvp_askingPrice", 251, 48, 142, 29, 16)
+    place(details, "priceText", 405, 46, 528, 33, 21)
+    box(assert(details.items.uvp_available or details.items.Available), 251, 86, 142, 25, 16)
+    place(details, "expirationText", 405, 86, 528, 25, 16)
+
+    local condition = section(content, "uvpSectionContainerTall", 12, 224, 976, 104, "uvp_sectionCondition")
+    for i, key in ipairs({"age","hours","damage","wear"}) do
+        local x, y = i <= 2 and 14 or 494, 35 + ((i-1)%2)*31
+        place(condition, "uvp_" .. key, x, y, 117, 29, 16)
+        place(condition, key .. "Text", x+122, y, 337, 29, 17)
+    end
+
+    local warning = place(content, "warningBg", 12, 337, 976, 154)
+    box(warning.children[1], 0, 0, 976, 154)
+    place(warning, "warningIcon", 14, 9, 27, 30, 21, "center")
+    place(warning, "warningText", 51, 9, 906, 32, 19)
+    place(warning, "inspectPrompt", 15, 47, 942, 23, 15)
+    for i, tier in ipairs({"Quick","Standard","Comprehensive"}) do
+        local x = 14 + (i-1)*320
+        for _, part in ipairs({"Bg","Button","Text"}) do
+            local n = place(warning, "tier"..tier..part, x, 80, 308, 52, part == "Text" and 16 or nil, "center")
+            if part == "Button" then n.changes.handleFocus = "true"
+            elseif part == "Text" then n.changes.textMaxWidth = "292px" end
+        end
+    end
+    for _, pairName in ipairs({{"progressSection","progressText"},{"inspectedSection","inspectedText"}}) do
+        local state = place(content, pairName[1], 12, 337, 976, 154)
+        box(state.children[1], 0, 0, 976, 154)
+        box(state.children[2], 17, 45, 69, 62, 23, "center")
+        place(state, pairName[2], 102, 30, 850, 91, 18)
+    end
+
+    local bar = tree.items.dialogElement.items.fs25_dialogButtonBox
+    box(bar, 446, 516, 542, 40)
+    bar.changes.profile, bar.changes.hasFrame = "emptyPanel", "false"
+    bar.changes.numFlows = "1"
+    bar.changes.flowDirection, bar.changes.elementSpacing = "horizontal", "6px"
+    bar.changes.alignmentX, bar.changes.alignmentY = "right", "middle"
+    for _, n in ipairs(bar.children) do
+        if n.tag == "Button" then
+            local buy, inspect = n.id == "buyAsIsButton", n.id == "inspectButton"
+            local w = buy and 205 or inspect and 180 or 134
+            n.changes.anchors, n.changes.pivot = "0 0 0 0", "0 0"
+            n.changes.size, n.changes.margin = pair(w,40), "0px 0px 0px 0px"
+            n.changes.absoluteSizeOffset, n.changes.textAutoWidth, n.changes.fitToContent = pair(0,0), "false", "false"
+            n.changes.inputAction = buy and "MENU_CANCEL" or inspect and "MENU_ACTIVATE" or "MENU_BACK"
+            n.changes.textLayoutMode, n.changes.textMinSize = "resize", "11px"
+        else n.changes.visible = "false" end
+    end
+    box(content.children[#content.children], 14, 514, 425, 43, 13)
+end
+
+local function fluidTank(tree)
+    local content = base(tree, 816, 372, "dialogTitleElement")
+    local status = section(content, "tankSection", 12, 54, 792, 92, "tankSectionHeader")
+    place(status, "levelLabel", 16, 35, 367, 22, 15)
+    place(status, "tankLevelText", 16, 56, 367, 30, 21)
+    place(status, "contentsLabel", 408, 35, 368, 22, 15)
+    place(status, "tankContentsText", 408, 56, 368, 30, 21)
+
+    local order = section(content, "purchaseSection", 12, 154, 792, 157, "purchaseSectionHeader")
+    place(order, "fluidTypeLabel", 16, 38, 368, 23, 15)
+    place(order, "fluidTypeOption", 16, 64, 368, 39).changes.handleFocus = "true"
+    place(order, "amountLabel", 408, 38, 368, 23, 15)
+    place(order, "amountOption", 408, 64, 368, 39).changes.handleFocus = "true"
+    place(order, "costLabel", 16, 114, 178, 34, 16)
+    place(order, "costText", 204, 114, 572, 34, 21, "right")
+
+    box(content.children[#content.children], 16, 321, 434, 47, 13).changes.textWrap = "true"
+    local bar = tree.items.dialogElement.items.fs25_dialogButtonBox
+    box(bar, 456, 324, 348, 42)
+    bar.changes.profile, bar.changes.hasFrame = "emptyPanel", "false"
+    bar.changes.numFlows, bar.changes.flowDirection = "1", "horizontal"
+    bar.changes.alignmentX, bar.changes.alignmentY, bar.changes.elementSpacing = "right", "middle", "8px"
+    bar.items.buttonSeparator.changes.visible = "false"
+    local function action(n, width, binding)
+        n.changes.anchors, n.changes.pivot = "0 0 0 0", "0 0"
+        n.changes.size, n.changes.margin, n.changes.absoluteSizeOffset = pair(width, 42), "0px 0px 0px 0px", pair(0, 0)
+        n.changes.fitToContent, n.changes.textAutoWidth, n.changes.textLayoutMode = "false", "false", "resize"
+        n.changes.textMinSize, n.changes.inputAction = "11px", binding
+    end
+    action(bar.items.purchaseButton, 202, "MENU_CANCEL")
+    action(bar.items.cancelButton, 136, "MENU_BACK")
+end
+
+local layouts = {TakeLoanDialog=loan, CreditReportDialog=report, UnifiedPurchaseDialog=purchase, UsedVehiclePreviewDialog=usedOffer, FluidPurchaseDialog=fluidTank,
+    FinanceManagerFrame=nameDashboardLabels, FinanceManagerFrameWide=nameDashboardLabels, MaintenanceReportDialog=maintenance}
 local function writeTree(xml, n)
     for key, value in pairs(n.changes) do setXMLString(xml, n.path .. "#" .. key, value) end
     for _, child in ipairs(n.children) do writeTree(xml, child) end
@@ -257,7 +384,7 @@ function EnhancedLayouts.apply(xml, filename)
     if fn == nil then return end
     local tree = readTree(xml, "GUI")
     -- An unfamiliar upstream structure keeps its own layout intact.
-    local ok, err = pcall(fn, tree)
+    local ok, err = pcall(fn, tree, xml)
     if ok then writeTree(xml, tree)
     else Logging.warning("[UsedPlus Enhanced UI] Using installed layout for %s: %s", filename, tostring(err)) end
 end
