@@ -35,7 +35,7 @@
             <textLayoutMode value="resize"/><textMinSize value="11px"/>
         </Profile>
         <Profile name="upeWorkshopHeading" extends="upeWorkshopText">
-            <textBold value="true"/><textSize value="26px"/><textUpperCase value="true"/>
+            <textBold value="true"/><textSize value="26px"/><textUpperCase value="false"/>
         </Profile>
         <Profile name="upeWorkshopTab" extends="baseReference" with="anchorTopLeft">
             <drawChildrenLast value="true"/>

@@ -16,7 +16,8 @@ local function isPad()
 end
 
 local function enabled(el)
-    return el and el:getIsVisible() and not el:getIsDisabled() and el:canReceiveFocus()
+    return el and el:getIsVisible() and not el:getIsDisabled()
+        and (not el.getIsActive or el:getIsActive()) and el:canReceiveFocus()
 end
 
 local function move(s, dx, dy)
@@ -37,8 +38,9 @@ local function move(s, dx, dy)
             local axial = dx ~= 0 and (ex-x)*dx/g_pixelSizeX or (ey-y)*dy/g_pixelSizeY
             local lateral = dx ~= 0 and math.abs(ey-y)/g_pixelSizeY or math.abs(ex-x)/g_pixelSizeX
             local overlap = dx ~= 0 and math.min(t,t2) > math.max(b,b2) or dx == 0 and math.min(r,r2) > math.max(l,l2)
-            if axial > 1 and (overlap or lateral < axial*1.6) then
+            if axial > 1 then
                 local score = axial + lateral*2.2 + (overlap and 0 or 10000)
+                    if lateral >= axial*1.6 and not overlap then score = score + 10000 end
                 if not bestScore or score < bestScore then best, bestScore = el, score end
             end
         end
@@ -71,12 +73,15 @@ end
 
 local function activate(s, el)
     if not enabled(el) or not s.members[el] then return end
-    if el == s.dialog.upeLoanAmount and isPad() then EnhancedForms.openAmount(s.dialog)
+    if el == s.dialog.upeLoanAmount and isPad() then
+        if EnhancedForms.openAmount(s.dialog) == false then el:onFocusActivate() end
     elseif not cycle(el, 1) then el:onFocusActivate() end
 end
 
 local function runButton(el)
-    if el and el:getIsVisible() and not el:getIsDisabled() then el:onFocusActivate() end
+    if el and el:getIsVisible() and not el:getIsDisabled() and (not el.getIsActive or el:getIsActive()) then
+        el:onFocusActivate()
+    end
 end
 
 local function process(s, action, value, analog)
@@ -85,17 +90,19 @@ local function process(s, action, value, analog)
     local horizontal = action == InputAction.MENU_AXIS_LEFT_RIGHT
     local vertical = action == InputAction.MENU_AXIS_UP_DOWN
     if horizontal or vertical then
-        if not pad and el == s.dialog.upeLoanAmount and el and el.forcePressed and horizontal then
+        if not pad and el and (el == s.dialog.upeLoanAmount or el.upeNumberField) and el.forcePressed and horizontal then
             return true -- raw TextInput key events own the caret
         end
         if math.abs(value) < 0.45 then s.held[action] = nil; return true end
         local dir = value > 0 and 1 or -1
         local now = g_time or (g_currentMission and g_currentMission.time) or 0
         local held = s.held[action]
+        -- The stick, D-pad and keyboard share the same GIANTS axis actions.
+        if held and (held.pad ~= pad or held.analog ~= analog) then held = nil end
         if held and held.dir == dir and now < held.nextTime then return true end
-        s.held[action] = {dir = dir, nextTime = now + (held and 160 or 360)}
+        s.held[action] = {dir = dir, pad = pad, analog = analog, nextTime = now + (held and 160 or 360)}
         if s.keypad then
-            if not analog or horizontal then move(s, horizontal and dir or 0, vertical and dir or 0) end
+            move(s, horizontal and dir or 0, vertical and dir or 0)
         elseif horizontal then
             if pad and analog then move(s, dir, 0) else adjust(s, el, dir) end
         elseif not (pad and analog) then move(s, 0, dir) end
@@ -113,9 +120,13 @@ local function process(s, action, value, analog)
         else return false end
         return true
     end
-    if s.workshop or s.offer then
+    if s.shortcuts and s.shortcuts[action] then
+        runButton(s.shortcuts[action])
+        return true
+    end
+    if s.workshop then
         if action == InputAction.MENU_BACK then
-            if s.workshop then s.dialog:leave() else runButton(s.dialog.cancelButton) end
+            s.dialog:leave()
             return true
         end
         if action == InputAction.MENU_ACTIVATE then runButton(s.secondary); return true end
@@ -134,45 +145,180 @@ local function process(s, action, value, analog)
     if action == InputAction.MENU_ACCEPT then
         if not pad and s.primary and (Input.isKeyPressed(Input.KEY_lctrl) or Input.isKeyPressed(Input.KEY_rctrl)) then
             runButton(s.primary)
-        elseif not pad and el and el == s.dialog.upeLoanAmount and el.forcePressed then
+        elseif not pad and el and (el == s.dialog.upeLoanAmount or el.upeNumberField) and el.forcePressed then
             el:setForcePressed(false)
             move(s, 1, 0)
         else activate(s, el) end
         return true
     end
     if pad and action == InputAction.MENU_CANCEL and s.primary then runButton(s.primary); return true end
-    if not pad and action == InputAction.MENU_ACTIVATE and s.primary then activate(s, el); return true end
     return false
 end
 
-local function hint(s, pad, el)
-    if s.keypad then return pad and "LS ↔  Move across     D-pad  Choose key     A  Enter digit" or "Arrows  Choose key     0–9  Type     Space  Enter digit" end
-    if s.tank then
-        if pad then return "Left stick left/right  Switch field     D-pad up/down  Move\nD-pad left/right  Change value     A  Select" end
-        return "Tab / Shift+Tab  Focus     Up / Down  Move\nLeft / Right  Change value     Enter  Select"
-    end
-    if s.workshop or s.offer then
-        local text = pad and "LS ↔  Focus across     D-pad ↕  Move" or "Tab / Shift+Tab  Focus     ↑↓  Move"
-        local id = el and el.id or ""
-        if s.workshop and (id:match("^repair_quickButton") or id:match("^tires_.*Button$") and el ~= s.primary and el ~= s.dialog.forms.tires.cancelButton) then
-            text = text .. (pad and "     D-pad ↔  Change choice" or "     ←→  Change choice")
-        elseif s.offer and id:match("^tier%a+Button$") then
-            text = text .. (pad and "     D-pad ↔  Browse" or "     ←→  Browse")
+-- A named keycap identifies a physical gesture (the two menu axes merge stick
+-- and D-pad bindings). For logical actions use FS25's active binding symbols.
+local function hints(s, pad, el)
+    local prompts = {}
+    local function add(key, label, action)
+        local prompt = {key = key, label = label}
+        if action and not pad and g_inputDisplayManager and g_inputDisplayManager.getKeyboardInputActionKey then
+            prompt.key = g_inputDisplayManager:getKeyboardInputActionKey(action, Binding.AXIS_COMPONENT.POSITIVE) or key
+        elseif action and g_inputDisplayManager and g_inputDisplayManager.getControllerSymbolOverlays then
+            local symbols = g_inputDisplayManager:getControllerSymbolOverlays(InputAction[action], nil, "", false)
+            if symbols then
+                if pad and symbols.buttons and #symbols.buttons > 0 then
+                    prompt.icons = {}
+                    for i, icon in ipairs(symbols.buttons) do
+                        if i > 1 then
+                            local combo = symbols.separators[i-1] == InputHelpElement.SEPARATOR.COMBO_INPUT
+                            table.insert(prompt.icons, combo and g_inputDisplayManager:getPlusOverlay() or g_inputDisplayManager:getOrOverlay())
+                        end
+                        table.insert(prompt.icons, icon)
+                    end
+                elseif not pad and symbols.keys and #symbols.keys > 0 then
+                    prompt.key = table.concat(symbols.keys, "+")
+                end
+            end
         end
-        return text .. (pad and "     A  Select" or "     Enter  Select")
+        table.insert(prompts, prompt)
     end
-    if not s.primary and not s.page then return "" end
-    local text = pad and "LS ↔  Move across     D-pad ↕  Move" or "Tab / Shift+Tab  Focus     ↑↓  Move"
-    if not el or not s.members[el] then return text end
-    local id = el.id or ""
-    if el == s.dialog.upeLoanAmount then
-        return text .. (pad and "     A  Edit amount" or "     ←→  Caret     0–9  Type")
-    elseif (el.typeName or ""):lower() == "multitextoption" then
-        return text .. (pad and "     D-pad ↔  Change value" or "     ←→  Change value")
+    if s.keypad then
+        add(pad and "D-pad" or "Arrows", "Choose key")
+        if not pad then
+            add("Tab / Shift+Tab", "Focus")
+            add(s.dialog.spec and s.dialog.spec.decimal and "0–9 / ." or "0–9", "Type")
+        end
+        add(pad and "Accept" or "Activate", "Enter digit", pad and "MENU_ACCEPT" or "MENU_ACTIVATE")
+        return prompts
+    end
+    if #s.controls <= 1 and not s.workshop and not s.page then return prompts end
+    if s.portfolio then
+        add("Previous", "Previous vehicle", "MENU_PAGE_PREV")
+        add("Next", "Next vehicle", "MENU_PAGE_NEXT")
+    end
+    add(pad and "LS" or "Tab / Shift+Tab", pad and "Move across" or "Focus")
+    if not s.footerOnly then
+        add(pad and "D-pad" or "Up/Down", pad and "Move up/down" or "Move")
+    end
+    local id = el and el.id or ""
+    local selectLabel = "Select"
+    if el and (el.typeName or ""):lower() == "multitextoption" then
+        add(pad and "D-pad L/R" or "Left/Right", "Change value")
+    elseif s.workshop and (id:match("^repair_quickButton") or
+        id:match("^tires_.*Button$") and el ~= s.primary and el ~= s.dialog.forms.tires.cancelButton) then
+        add(pad and "D-pad L/R" or "Left/Right", "Change choice")
+    elseif s.offer and id:match("^tier%a+Button$") then
+        add(pad and "D-pad L/R" or "Left/Right", "Browse")
+    elseif el and (el == s.dialog.upeLoanAmount or el.upeNumberField) then
+        if not pad then
+            add("Left/Right", "Caret")
+            add("0–9", "Type")
+            return prompts
+        end
+        selectLabel = el.upeNumberField and "Edit number" or "Edit amount"
     elseif id:match("^assetBtn%d+$") then
-        return text .. (pad and "     D-pad ↔  Off / On     A  Toggle" or "     Enter  Toggle")
+        add(pad and "D-pad L/R" or "Left/Right", "Off / On")
+        selectLabel = "Toggle"
     end
-    return text .. (pad and "     A  Select" or "     Enter  Select")
+    if el and s.members[el] then add("Accept", selectLabel, "MENU_ACCEPT") end
+    return prompts
+end
+
+local keycap
+local lime = {0.68, 0.92, 0, 1}
+-- Used by both the dialog footer slots and the dashboard's native menu bar.
+function EnhancedNavigation.drawHints(s, left, bottom, right, top)
+    if not s.prompts or #s.prompts == 0 or top <= bottom then return end
+    if not keycap then
+        keycap = ButtonOverlay.new()
+        keycap:setColor(lime[1], lime[2], lime[3], 1, 0.012, 0.025, 0.009, 1)
+    end
+
+    local size = EnhancedButtonText.size()
+    local height = size / .74
+    local unit = height / g_screenAspectRatio
+    local gap, lineHeight = unit * .65, height * 1.12
+    setTextBold(false)
+    setTextAlignment(RenderText.ALIGN_LEFT)
+
+    local function arrange()
+        local rows = {{width = 0}}
+        for i, prompt in ipairs(s.prompts) do
+            local glyphWidth = prompt.icons and (#prompt.icons + (#prompt.icons-1)*.1)*unit
+                or keycap:getButtonWidth(prompt.key, height)
+            setTextBold(true)
+            local width = glyphWidth + unit*.22 + getTextWidth(size,prompt.label)
+            setTextBold(false)
+            local row = rows[#rows]
+            if #row > 0 and (row.width + gap + width > right-left or s.tank and i == 3) then
+                row = {width = 0}
+                table.insert(rows, row)
+            end
+            local offset = #row > 0 and row.width + gap or 0
+            table.insert(row, {prompt=prompt, offset=offset, glyphWidth=glyphWidth})
+            row.width = offset + width
+        end
+        return rows
+    end
+
+    local rows = arrange()
+    if s.page and (#rows > 1 or rows[1].width > right-left) then
+        -- When native actions fill the bottom bar, keep the legend immediately above it.
+        bottom, right = top, 1-left
+        rows = arrange()
+        top = bottom + #rows*lineHeight
+        drawFilledRect(left,bottom,right-left,top-bottom,.055,.08,.07,1)
+    end
+    -- Only the gaps between rows take up extra space.
+    local span = (#rows-1)*lineHeight
+    local y = math.max(bottom, (bottom+top-height-span)/2) + span
+    for _, row in ipairs(rows) do
+        local origin = s.keypad and left + math.max(0,(right-left-row.width)/2) or left
+        for _, item in ipairs(row) do
+            local prompt = item.prompt
+            local x = origin + item.offset
+            if prompt.icons then
+                for i, icon in ipairs(prompt.icons) do
+                    icon:renderCustom(x+(i-1)*unit*1.1,y,unit,height,lime[1],lime[2],lime[3],1)
+                end
+            else
+                keycap:renderButton(prompt.key,x,y,height,true)
+            end
+            setTextColor(1,1,1,1)
+            setTextVerticalAlignment(RenderText.VERTICAL_ALIGN_MIDDLE)
+            setTextBold(true)
+            renderText(x+item.glyphWidth+unit*.22,y+height*.5,size,prompt.label)
+            setTextBold(false)
+            setTextVerticalAlignment(RenderText.VERTICAL_ALIGN_BASELINE)
+        end
+        y = y-lineHeight
+    end
+end
+
+if addModEventListener and not g_dedicatedServer then
+    local listener = {}
+    function listener:invalidate()
+        for _, scope in pairs(screens) do scope.pad = nil end
+    end
+    function listener:loadMap()
+        g_messageCenter:subscribe(MessageType.INPUT_BINDINGS_CHANGED, self.invalidate, self)
+        g_messageCenter:subscribe(MessageType.INPUT_DEVICES_CHANGED, self.invalidate, self)
+    end
+    function listener:deleteMap()
+        g_messageCenter:unsubscribeAll(self)
+        if keycap then keycap:delete(); keycap = nil end
+    end
+    addModEventListener(listener)
+end
+
+local function attachHint(s, hint)
+    if not hint then return end
+    local draw = hint.draw
+    function hint:draw(...)
+        draw(self, ...)
+        local left,bottom,right,top = self:getBorders()
+        EnhancedNavigation.drawHints(s,left,bottom,right,top)
+    end
 end
 
 local function refresh(s)
@@ -180,9 +326,12 @@ local function refresh(s)
     if pad == s.pad and el == s.focus then return end
     local deviceChanged = s.pad ~= pad
     s.pad, s.focus = pad, el
-    s.help = hint(s, pad, el)
-    if s.hint then s.hint:setText(s.help) end
+    s.prompts = hints(s, pad, el)
     if not deviceChanged then return end
+    if s.workshop and s.secondary then
+        s.secondary.hideKeyboardGlyph = false
+        s.secondary:setInputAction("MENU_ACTIVATE")
+    end
     if s.page and s.page.btnTakeLoan then
         local binding = pad and InputAction.MENU_CANCEL or InputAction.MENU_EXTRA_1
         if s.page.btnTakeLoan.inputAction ~= binding then
@@ -190,18 +339,29 @@ local function refresh(s)
             s.page:setMenuButtonInfoDirty()
         end
     elseif s.primary then
-        if pad then
-            s.primary.hideKeyboardGlyph = false
-            s.primary:setInputAction("MENU_CANCEL")
-            s.primary:setText(s.primaryText)
-        else
-            s.primary.hideKeyboardGlyph = true
-            s.primary.inputActionName, s.primary.keyDisplayText = nil, nil
-            s.primary.hasLoadedInputGlyph = false
-            s.primary:setText("Ctrl+Enter  " .. s.primaryText)
+        local button = s.primary
+        if not button.upeChordGlyph then
+            local loadGlyph = button.loadInputGlyph
+            function button:loadInputGlyph(...)
+                loadGlyph(self, ...)
+                local key = self.keyDisplayText
+                if self.inputActionName == "MENU_ACCEPT" and self.keyOverlay and key and not key:match("^Ctrl%+") then
+                    self.keyDisplayText = "Ctrl+" .. key
+                    self.keyGlyphSize[1] = self.keyOverlay:getButtonWidth(self.keyDisplayText, self.keyGlyphSize[2])
+                    self.keyGlyphOffsetX = self.keyGlyphSize[1] - self.iconSize[1]
+                end
+            end
+            button.upeChordGlyph = true
         end
+        button.hideKeyboardGlyph = false
+        button:setInputAction(pad and "MENU_CANCEL" or "MENU_ACCEPT")
+    end
+    for _, target in pairs(s.shortcuts or {}) do
+        target.hideKeyboardGlyph = false
+        target:setInputAction(target.inputActionName)
     end
     if s.keypad then
+        s.dialog.upeBack:setInputAction("MENU_BACK")
         s.dialog.upeApply:setInputAction(pad and "MENU_CANCEL" or "MENU_ACCEPT")
         s.dialog.upeErase:setInputAction(pad and "MENU_ACTIVATE" or "MENU_CANCEL")
     end
@@ -216,14 +376,14 @@ local function dress(el)
     local hit = id:match("Row%d+Hit$") or id:match("^assetBtn%d+$") or id:match("^tier%a+Button$")
         or id:match("^repair_quickButton") or id == "tires_retreadButton"
         or id == "tires_normalButton" or id == "tires_qualityButton"
-    local face = id:match("Btn$") or id:match("^upeDigit%d$") or id == "upeLoanAmount"
+    local face = id:match("Btn$") or id:match("^upeDigit%d$") or id == "upeLoanAmount" or id == "upeDecimal"
     if not (hit or face or discrete) then return end
     el.upeDressed = true
     local draw = el.draw
     function el:draw(...)
         local l,b,r,t = self:getBorders()
         local hot = self:getIsFocused() or self:getIsHighlighted()
-        if face and id ~= "upeLoanAmount" and not id:match("^upeDigit%d$") then
+        if face and id ~= "upeLoanAmount" and id ~= "upeDecimal" and not id:match("^upeDigit%d$") then
             local red, green, blue = .052,.071,.061
             if id:find("Accept") or id == "paySelectedBtn" then red,green,blue = .039,.115,.071
             elseif id:find("Decline") or id:find("Cancel") then red,green,blue = .12,.058,.054 end
@@ -231,9 +391,11 @@ local function dress(el)
             drawFilledRect(l,b,r-l,t-b,red*light,green*light,blue*light,1)
         end
         draw(self,...)
-        local red,green,blue = .34,.42,.37
-        if hot then red,green,blue = .66,.91,.02 end
-        drawOutlineRect(l,b,r-l,t-b,g_pixelSizeX,g_pixelSizeY,red,green,blue,hit and .55 or .9)
+        if hot and not self:getIsDisabled() then
+            EnhancedStyle.focusOutline(self)
+        else
+            drawOutlineRect(l,b,r-l,t-b,g_pixelSizeX,g_pixelSizeY,.34,.42,.37,hit and .55 or .9)
+        end
     end
 end
 
@@ -250,6 +412,7 @@ local function createScope(root, dialog, buttons, page)
         if not inner and not members[el] then
             table.insert(list, el)
             members[el] = true
+            EnhancedForms.bindNumberField(el)
             dress(el)
         end
     end
@@ -260,15 +423,27 @@ end
 
 function EnhancedNavigation.attach(root, dialog, layout, page)
     local s = createScope(root, dialog, layout.buttons, page)
-    s.hint = root:getDescendantById("upeNavigationHint")
+    attachHint(s, root:getDescendantById("upeNavigationHint"))
     if not page then
         s.offer = root.name == "UsedVehiclePreviewDialog"
-        s.secondary = s.offer and dialog.inspectButton or nil
-        s.primary = dialog.buyAsIsButton or dialog.confirmButton or dialog.acceptButton
+        s.shortcuts, s.footerOnly = {}, true
+        for _, button in ipairs(s.controls) do
+            local footer = button.parent and button.parent.name == "upeFooterActions"
+            if not footer then s.footerOnly = false end
+            local pager = root.name == "VehiclePortfolioDialog" and (button.id == "prevButton" or button.id == "nextButton")
+            if footer or pager then
+                local action = button.inputActionName
+                if pager then s.portfolio = true end
+                if action == "MENU_CANCEL" then
+                    s.primary = button
+                elseif action and InputAction[action] then
+                    s.shortcuts[InputAction[action]] = button
+                end
+            end
+        end
         if root.name == "FluidPurchaseDialog" then
             s.tank, s.primary = true, dialog.purchaseButton
         end
-        s.primaryText = s.primary and s.primary:getText()
     end
     return s
 end
@@ -276,7 +451,8 @@ end
 function EnhancedNavigation.attachWorkshop(root, dialog, controls)
     for _, el in ipairs(controls) do el:setHandleFocus(true) end
     local scope = createScope(root, dialog, controls)
-    scope.workshop, scope.hint, scope.captions = true, dialog.workshopHint, {}
+    scope.workshop = true
+    attachHint(scope, dialog.workshopHint)
     local update = root.update
     function root:update(dt)
         update(self, dt)
@@ -285,13 +461,15 @@ function EnhancedNavigation.attachWorkshop(root, dialog, controls)
     return scope
 end
 
+-- A release can go to a different listener while a dialog is closed.
+function EnhancedNavigation.reset(scope)
+    scope.held = {}
+    scope.pad = nil
+end
+
 function EnhancedNavigation.workshopPage(scope, primary, secondary)
     scope.primary, scope.secondary = primary, secondary
-    if primary then
-        scope.captions[primary] = scope.captions[primary] or primary:getText()
-        scope.primaryText = scope.captions[primary]
-    end
-    scope.pad = nil
+    EnhancedNavigation.reset(scope)
     refresh(scope)
 end
 
@@ -302,14 +480,17 @@ function EnhancedNavigation.attachKeypad(root, dialog)
         btn:setHandleFocus(true)
         table.insert(controls, btn)
     end
+    local decimal = root:getDescendantById("upeDecimal")
+    if decimal then table.insert(controls, decimal) end
     local s = createScope(root, dialog, controls)
-    s.keypad, s.hint = true, root:getDescendantById("upeKeypadHint")
+    s.keypad = true
+    attachHint(s, root:getDescendantById("upeKeypadHint"))
     local draw = root.draw
     function root:draw(...)
         refresh(s)
         draw(self, ...)
-
     end
+    return s
 end
 
 function EnhancedNavigation.refresh(s)
@@ -322,7 +503,12 @@ if Gui and Gui.onMenuInput and not g_dedicatedServer then
     local menuInput, release = Gui.onMenuInput, Gui.onReleaseMovement
     function Gui:onMenuInput(action, value, state, analog, ...)
         local s = active()
-        if s and self.isInputListening and not self.frameInputHandled and process(s, action, value, analog) then
+        -- Ignore stick drift without consuming the D-pad's input for this frame.
+        if s and s.keypad and analog and isPad() and
+            (action == InputAction.MENU_AXIS_LEFT_RIGHT or action == InputAction.MENU_AXIS_UP_DOWN) then return end
+        if s and self.isInputListening and not self.frameInputHandled
+            and (self.frameInputTarget == nil or self.frameInputTarget == self.currentListener)
+            and process(s, action, value, analog) then
             self.frameInputHandled = true
             return
         end
@@ -348,7 +534,8 @@ if Gui and Gui.onMenuInput and not g_dedicatedServer then
                     end
                 end
                 return true
-            elseif s.keypad and unicode and unicode >= 48 and unicode <= 57 then
+            elseif s.keypad and unicode and ((unicode >= 48 and unicode <= 57)
+                or (unicode == 46 and s.dialog.spec and s.dialog.spec.decimal)) then
                 if isDown then s.dialog:enterDigit(string.char(unicode)) end
                 return true
             end

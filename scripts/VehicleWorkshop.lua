@@ -158,6 +158,7 @@ local function prepare(xml, name)
         end
         for child in children(xml, path) do qualify(child) end
     end
+    EnhancedStyle.prepare(xml,"GUI","FS25_UsedPlus")
     qualify("GUI")
     g_gui:loadProfileSet(xml, profiles, g_gui.presets)
     return {Body = body, Actions = actions, depth = depth}

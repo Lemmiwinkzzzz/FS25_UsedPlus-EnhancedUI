@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="105">
     <author>Lemmiwinkzzzz</author>
-    <version>0.6.1.0</version>
+    <version>0.6.2.5</version>
     <!-- Silo reads the following GitHub URL for update checks.
          https://github.com/Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI -->
     <title>
@@ -12,6 +12,13 @@
     </description>
     <l10n>
         <text name="upeui_amount"><en>Loan amount</en></text>
+        <text name="upeui_number"><en>Enter number</en></text>
+        <text name="upeui_askingPrice"><en>Asking price</en></text>
+        <text name="upeui_noAssets"><en>You need an unencumbered asset to pledge as collateral.</en></text>
+        <text name="upeui_creditDebtLimit"><en>Your credit tier allows %.0f%% of collateral. After existing debt, you can borrow less than the %s minimum.</en></text>
+        <text name="upeui_creditLimit"><en>Your credit tier allows %.0f%% of collateral. Pledge more collateral to reach the %s minimum.</en></text>
+        <text name="upeui_capacity"><en>Available borrowing capacity after collateral and debt is below the %s minimum.</en></text>
+        <text name="upeui_amountRange"><en>Enter a whole amount between %s and %s to submit this loan.</en></text>
         <text name="upeui_erase"><en>Erase</en></text>
         <text name="upeui_apply"><en>Apply</en></text>
         <text name="upeui_workshop"><en>Vehicle Workshop</en></text>
@@ -26,12 +33,14 @@
         <dependency>FS25_UsedPlus</dependency>
     </dependencies>
     <extraSourceFiles>
+        <sourceFile filename="scripts/InterfaceStyle.lua"/>
         <sourceFile filename="scripts/ReviewedLayouts.lua"/>
         <sourceFile filename="scripts/Dashboard.lua"/>
         <sourceFile filename="scripts/CreditAppearance.lua"/>
         <sourceFile filename="scripts/FormControls.lua"/>
         <sourceFile filename="scripts/Navigation.lua"/>
         <sourceFile filename="scripts/OilTank.lua"/>
+        <sourceFile filename="scripts/ButtonTypography.lua"/>
         <sourceFile filename="scripts/EnhancedUI.lua"/>
         <sourceFile filename="scripts/FarmlandFocus.lua"/>
         <sourceFile filename="scripts/DealerTires.lua"/>

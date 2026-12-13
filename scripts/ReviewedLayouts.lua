@@ -74,6 +74,14 @@ local function plainDialogPanel(tree, w, h)
     return panel
 end
 
+local function fitFooterButton(button, width)
+    local a = button.changes
+    a.size, a.absoluteSizeOffset, a.margin = pair(width,42), pair(0,0), "0px 0px 0px 0px"
+    a.anchors, a.pivot = "0 0 0 0", "0 0"
+    a.textAutoWidth, a.fitToContent, a.textLayoutMode, a.textMinSize = "false", "false", "resize", "11px"
+    a.textMaxWidth = math.floor(width*0.64) .. "px"
+end
+
 local function base(tree, w, h, title)
     local panel = plainDialogPanel(tree, w, h)
     local content = place(panel, "fs25_dialogContentContainer", 0, 0, w, h)
@@ -83,11 +91,24 @@ local function base(tree, w, h, title)
     bar.changes.position, bar.changes.size = "-12px 2px", pair(335, 42)
     local hint = add(content, "Text", {id = "upeNavigationHint", profile = "fs25_textDefault", text = ""})
     box(hint, 14, h - 41, w - 365, 38, 13)
+    if title == "tl_title" or title == "up_title" or title == "cr_title" then
+        local actionWidth = bar.counts.Button == 1 and 168 or 422
+        box(hint, 14, h-41, w-actionWidth-40, 38, 13)
+        box(bar, w-actionWidth-12, h-44, actionWidth, 42)
+        bar.changes.profile, bar.changes.flowDirection = "emptyPanel", "horizontal"
+        bar.changes.numFlows, bar.changes.alignmentX = "1", "right"
+        bar.changes.alignmentY, bar.changes.elementSpacing = "middle", "4px"
+        for _, child in ipairs(bar.children) do
+            if child.tag == "Button" then
+                fitFooterButton(child, child.profile == "buttonOK" and 250 or 168)
+            else child.changes.visible = "false" end
+        end
+    end
     return content
 end
 
 local function loan(tree)
-    local content = base(tree, 1020, 716, "tl_title")
+    local content = base(tree, 1020, 746, "tl_title")
     local credit = section(content, "tlCreditContainer", 12, 54, 996, 111, "tl_sectionCredit")
     place(credit, "tl_score", 18, 36, 100, 21, 14)
     place(credit, "creditScoreText", 18, 57, 125, 39, 29)
@@ -144,7 +165,12 @@ local function loan(tree)
         place(pay, "tl_"..item[1], x, y, 95, 33, 14)
         place(pay, item[2], x+93, y, 131, 33, 19, "right")
     end
-    place(content, "infoText", 16, 631, 988, 34, 15, "center")
+    place(content, "infoText", 16, 630, 988, 31, 15, "center")
+    local notice = add(content, "GuiElement", {id="upeLoanNotice", profile="emptyPanel", visible="false"})
+    box(notice, 12, 664, 996, 33)
+    box(add(notice, "Bitmap", {profile="baseReference", imageColor="0.16 0.055 0.04 1"}), 0, 0, 996, 33)
+    box(add(notice, "Text", {profile="fs25_textDefault", id="upeLoanReason",
+        textColor="1 0.89 0.78 1"}), 12, 0, 972, 33, 16, "center")
 end
 
 local function purchase(tree)
@@ -277,6 +303,7 @@ local function maintenance(tree)
     close.changes.fitToContent, close.changes.textLayoutMode = "false", "resize"
     close.changes.textMaxWidth, close.changes.textMinSize = "95px", "11px"
     close.changes.inputAction = "MENU_BACK"
+    box(add(content, "Text", {id="upeNavigationHint", profile="fs25_textDefault", text=""}), 14, 605, 501, 39, 13)
     panel.changes.name = "upeMaintenancePanel"
 end
 
@@ -372,6 +399,62 @@ local function fluidTank(tree)
     action(bar.items.cancelButton, 136, "MENU_BACK")
 end
 
+-- Keep the original body dimensions (many children use bottom/center anchors).
+-- Give navigation and native action buttons their own rows inside the window.
+local function standardFooter(tree, xml)
+    local panel = tree.items.dialogElement
+    local w, h = getXMLString(xml, panel.path.."#size"):match("^(%d+)px%s+(%d+)px$")
+    w, h = tonumber(w), tonumber(h)
+    plainDialogPanel(tree, w, h+76)
+    place(panel, "fs25_dialogContentContainer", 0, 0, w, h)
+    local hint = add(panel, "Text", {id="upeNavigationHint", profile="fs25_textDefault", text=""})
+    box(hint, 12, h+1, w-24, 27, 13)
+    local bar = place(panel, "fs25_dialogButtonBox", 12, h+30, w-24, 42)
+    bar.changes.profile, bar.changes.hasFrame = "emptyPanel", "false"
+    bar.changes.flowDirection, bar.changes.numFlows = "horizontal", "1"
+    bar.changes.alignmentX, bar.changes.alignmentY, bar.changes.elementSpacing = "right", "middle", "4px"
+    local width = math.min(220, math.floor((w-24-4*(#bar.children-1))/bar.counts.Button))
+    for _, child in ipairs(bar.children) do
+        local a = child.changes
+        if child.tag == "Button" then
+            fitFooterButton(child, width)
+        else
+            a.size, a.absoluteSizeOffset, a.margin = pair(0,0), pair(0,0), "0px 0px 0px 0px"
+            a.visible = "false"
+        end
+    end
+    panel.changes.name = "upeStandardFooter"
+end
+
+local bindings = {buttonOK="MENU_CANCEL", buttonActivate="MENU_ACTIVATE", buttonCancel="MENU_ACTIVATE",
+    buttonBack="MENU_BACK", soKeepWaitingBtn="MENU_BACK", vpfButtonOK="MENU_CANCEL",
+    vpfButtonBack="MENU_BACK", vpfButtonActivate="MENU_ACTIVATE"}
+local function bindActions(panel, name)
+    local bar = assert(panel.items.fs25_dialogButtonBox)
+    bar.changes.name = "upeFooterActions"
+    local used = {}
+    for _, child in ipairs(bar.children) do
+        if child.tag == "Button" then
+            local action = bindings[child.profile]
+            if bar.counts.Button == 1 and child.profile == "buttonOK" then
+                action = "MENU_BACK" -- informational acknowledgement closes its window
+            elseif name == "PaymentHistoryDialog" and child.id ~= "closeButton" then
+                action = child.id == "prevButton" and "MENU_PAGE_PREV" or "MENU_PAGE_NEXT"
+            elseif name == "LeaseEndDialog" and child.id == "returnButton" then
+                action = "MENU_ACTIVATE"
+            end
+            assert(action and not used[action], "unknown or duplicate footer action for "..tostring(child.id))
+            child.changes.inputAction, child.changes.hideKeyboardGlyph = action, "false"
+            used[action] = true
+        end
+    end
+    if name == "VehiclePortfolioDialog" then
+        local nav = panel.items.fs25_dialogContentContainer.items.vpfNavBar
+        nav.items.prevButton.changes.inputAction = "MENU_PAGE_PREV"
+        nav.items.nextButton.changes.inputAction = "MENU_PAGE_NEXT"
+    end
+end
+
 local layouts = {TakeLoanDialog=loan, CreditReportDialog=report, UnifiedPurchaseDialog=purchase, UsedVehiclePreviewDialog=usedOffer, FluidPurchaseDialog=fluidTank,
     FinanceManagerFrame=nameDashboardLabels, FinanceManagerFrameWide=nameDashboardLabels, MaintenanceReportDialog=maintenance}
 local function writeTree(xml, n)
@@ -380,11 +463,16 @@ local function writeTree(xml, n)
 end
 
 function EnhancedLayouts.apply(xml, filename)
-    local fn = layouts[filename:match("([^/]+)%.xml$")]
-    if fn == nil then return end
+    local name = filename:match("([^/]+)%.xml$")
+    local fn = layouts[name]
     local tree = readTree(xml, "GUI")
     -- An unfamiliar upstream structure keeps its own layout intact.
-    local ok, err = pcall(fn, tree, xml)
+    local panel = tree.items.dialogElement
+    if not fn and not panel then return end
+    local ok, err = pcall(function()
+        (fn or standardFooter)(tree, xml)
+        if panel then bindActions(panel, name) end
+    end)
     if ok then writeTree(xml, tree)
     else Logging.warning("[UsedPlus Enhanced UI] Using installed layout for %s: %s", filename, tostring(err)) end
 end

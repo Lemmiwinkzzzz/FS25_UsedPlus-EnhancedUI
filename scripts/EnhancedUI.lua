@@ -1,3 +1,4 @@
+local addonDirectory, addonName = g_currentModDirectory, g_currentModName
 local REFERENCE_HEIGHT = 1080
 local PAGE_NAME = "usedPlusManager"
 local DIALOG_ENLARGEMENT = 1.35
@@ -81,6 +82,7 @@ local function captureElement(layout, element, isPanel)
         end
     end
 
+    EnhancedButtonText.collect(layout, entry)
     table.insert(layout.entries, entry)
     if (kind == "button" and element.onClickCallback ~= nil) or kind == "multitextoption" or kind == "slider" or entry.isTextInput then
         table.insert(layout.buttons, element)
@@ -99,6 +101,7 @@ local function newLayout(root)
     local layout = {
         root = root,
         entries = {},
+        captions = {},
         buttons = {},
         buttonSet = {},
         width = 0,
@@ -401,6 +404,11 @@ local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY)
                 element.textVerticalAlignment = TextElement.VERTICAL_ALIGNMENT.MIDDLE
             end
         end
+        if entry.isCaption and width > 0 and height > 0 then
+            -- A fixed hit area must not contract each time its caption is fitted.
+            element.fitToContent, element.textAutoWidth, element.textAutoHeight = false, false, false
+            EnhancedButtonText.center(element)
+        end
         element:setPosition(x, y)
         element:setSize(width, height)
 
@@ -503,19 +511,15 @@ end
 
 local function enableButtons(layout)
     for _, button in ipairs(layout.buttons) do
-        if string.lower(button.typeName or "") == "button" then
+        local kind = string.lower(button.typeName or "")
+        if kind == "button" or kind == "multitextoption" then
             button:setHandleFocus(true)
         end
     end
 end
 
-local function drawFocus(element)
-    local left, bottom, right, top = element:getBorders()
-    drawOutlineRect(left, bottom, right - left, top - bottom,
-        2 * g_pixelSizeX, 2 * g_pixelSizeY, 0.66, 0.91, 0.02, 1)
-end
-
 local function patchPage(page, layout)
+    EnhancedForms.installPriceEntry(page)
     EnhancedCredit.attach(layout.root, page)
     local scope = EnhancedNavigation.attach(layout.root, page, layout, page)
     local previousFocus
@@ -577,6 +581,7 @@ local function patchPage(page, layout)
         if layout ~= nil then
             applyLayout(layout)
         end
+        if scope then EnhancedNavigation.reset(scope) end
         onFrameOpen(self, ...)
         if layout ~= nil and isActive() then
             restoreFocus()
@@ -604,14 +609,16 @@ local function patchPage(page, layout)
     end
 
     function page:draw(...)
+        if layout and isActive() then EnhancedButtonText.apply(layout) end
         draw(self, ...)
         if layout == nil or not isActive() or FocusManager.currentGui ~= self.name then
             return
         end
+        EnhancedButtonText.drawOverflow(layout)
         local focused = FocusManager:getFocusedElement()
         local usingGamepad = g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD
-        if canFocus(focused) and (keyboardNavigation or usingGamepad) then
-            drawFocus(focused)
+        if canFocus(focused) and not focused.upeDressed and (keyboardNavigation or usingGamepad) then
+            EnhancedStyle.focusOutline(focused)
         end
     end
 
@@ -684,7 +691,7 @@ local function patchDialog(root, dialog, layout)
         function layout.panel:draw(...)
             local l,b,r,t = self:getBorders()
             drawFilledRect(l,b,r-l,t-b,.020,.025,.021,1)
-            local footerHeight = scope and scope.tank and 53 or 44
+            local footerHeight = self.name == "upeStandardFooter" and 76 or scope and scope.tank and 53 or 44
             drawFilledRect(l,b,r-l,footerHeight * (layout.yScale or layout.heightUnit),.013,.017,.014,1)
             panelDraw(self, ...)
         end
@@ -692,6 +699,7 @@ local function patchDialog(root, dialog, layout)
 
     local onOpen = root.onOpen
     function root:onOpen(...)
+        if scope then EnhancedNavigation.reset(scope) end
         onOpen(self, ...)
         applyLayout(layout)
         if scope and g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then
@@ -727,12 +735,14 @@ local function patchDialog(root, dialog, layout)
 
     local draw = root.draw
     function root:draw(...)
+        EnhancedButtonText.apply(layout)
         draw(self, ...)
+        if g_gui.currentListener == root and layout.uiScale then EnhancedButtonText.drawOverflow(layout) end
         if g_gui.currentListener == root and FocusManager.currentGui == root.name
             and g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then
             local focused = FocusManager:getFocusedElement()
-            if layout.buttonSet[focused] and focused:canReceiveFocus() then
-                drawFocus(focused)
+            if layout.buttonSet[focused] and focused:canReceiveFocus() and not focused.upeDressed then
+                EnhancedStyle.focusOutline(focused)
             end
         end
     end
@@ -798,6 +808,9 @@ if Gui ~= nil and Gui.loadGui ~= nil and not g_dedicatedServer then
         function Gui:loadGuiRec(xml, key, parent, target)
             if key == "GUI" and isUsedPlusGui(parent.xmlFilename) then
                 EnhancedLayouts.apply(xml, parent.xmlFilename:gsub("\\", "/"))
+                EnhancedStyle.prepare(xml,key,"FS25_UsedPlus")
+            elseif key == "GUI" and parent.xmlFilename and (parent.xmlFilename == addonDirectory.."gui/AmountEntry.xml" or parent.xmlFilename == addonDirectory.."gui/VehicleWorkshop.xml") then
+                EnhancedStyle.prepare(xml,key,addonName)
             end
             return loadRec(self, xml, key, parent, target)
         end

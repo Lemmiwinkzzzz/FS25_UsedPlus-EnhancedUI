@@ -25,11 +25,34 @@ local function setAmount(dialog, raw)
     dialog:updateDisplay()
 end
 
+-- The upstream dialog has no hard credit-score cutoff. Explain the limit that
+-- it actually calculated, including the effects of collateral and existing debt.
+local function loanReason(dialog, raw)
+    local limit = dialog.maxLoanAmount or 0
+    local function money(n) return g_i18n:formatMoney(n, 0, true, true) end
+    if not dialog.selectedCollateral or #dialog.selectedCollateral == 0 then
+        if dialog.eligibleAssets and #dialog.eligibleAssets == 0 then return g_i18n:getText("upeui_noAssets") end
+        return nil -- UsedPlus already shows the select-collateral instruction.
+    end
+    if limit < minimum then
+        if dialog.isCreditSystemEnabled and dialog.isCreditSystemEnabled() and dialog.creditMultiplier then
+            local key = (dialog.existingDebt or 0) > 0 and "upeui_creditDebtLimit" or "upeui_creditLimit"
+            return string.format(g_i18n:getText(key), dialog.creditMultiplier*100, money(minimum))
+        end
+        return string.format(g_i18n:getText("upeui_capacity"), money(minimum))
+    end
+    if not amountValue(raw, limit) then
+        return string.format(g_i18n:getText("upeui_amountRange"), money(minimum), money(limit))
+    end
+end
+
 local function installLoan(root, dialog)
     local field = root:getDescendantById("upeLoanAmount")
     if not field or not dialog.populateLoanAmountOptions or not dialog.calculatePayments then return end
     dialog.upeLoanAmount = field
     dialog.upeLimitLabel = root:getDescendantById("upeMaxLoanLabel")
+    local notice = root:getDescendantById("upeLoanNotice")
+    local reason = root:getDescendantById("upeLoanReason")
     local populate, display, setFarm = dialog.populateLoanAmountOptions, dialog.updateDisplay, dialog.setFarmId
     function dialog:setFarmId(...)
         self.upeAmountRaw = nil
@@ -47,6 +70,11 @@ local function installLoan(root, dialog)
         if field:getText() ~= raw then field:setText(raw) end
         if self.acceptButton and not amountValue(raw, self.maxLoanAmount) then
             self.acceptButton:setDisabled(true)
+        end
+        if notice and reason then
+            local message = loanReason(self, raw)
+            notice:setVisible(message ~= nil)
+            if message then reason:setText(message) end
         end
     end
     field.onTextChangedCallback = function(owner, _, raw) setAmount(owner, raw) end
@@ -86,21 +114,23 @@ local function installLease(root, dialog)
 end
 
 local keypad
-function EnhancedForms.openAmount(dialog)
-    if not dialog.upeLoanAmount then return end
+function EnhancedForms.openNumber(spec)
+    if g_inputBinding:getInputHelpMode() ~= GS_INPUT_HELP_MODE_GAMEPAD then return false end
     if keypad == nil or not g_gui.guis[keypadName] then
         local class = {}
         local mt = Class(class, MessageDialog)
         function class:enterDigit(digit)
+            if digit == "." and (not self.spec.decimal or (not self.replace and self.raw:find(".",1,true))) then return end
             if self.replace then self.raw = "" end
             self.replace = false
-            if #self.raw < 12 then self.raw = self.raw .. digit end
+            if #self.raw < (self.spec.maxCharacters or 12) then self.raw = self.raw .. digit end
             self:refresh()
         end
         for number = 0, 9 do
             local digit = tostring(number)
             class["onDigit" .. digit] = function(self) self:enterDigit(digit) end
         end
+        function class:onDecimal() self:enterDigit(".") end
         function class:erase()
             self.raw = self.replace and "" or self.raw:sub(1, -2)
             self.replace = false
@@ -108,40 +138,130 @@ function EnhancedForms.openAmount(dialog)
         end
         function class:refresh()
             self.upeReadout:setText(self.raw)
-            self.upeApply:setDisabled(not amountValue(self.raw, self.owner.maxLoanAmount))
+            self.upeApply:setDisabled(not self.spec.valid(self.raw))
         end
         function class:apply()
-            if self.owner and amountValue(self.raw, self.owner.maxLoanAmount) then
-                setAmount(self.owner, self.raw)
+            if self.spec and self.spec.valid(self.raw) then
+                local commit, raw = self.spec.commit, self.raw
                 self:close()
+                commit(raw)
             end
         end
         function class:cancel() self:close() end
         function class:onOpen()
+            EnhancedNavigation.reset(self.navigation)
             MessageDialog.onOpen(self)
             self:refresh()
             FocusManager:setFocus(self.upeDigit1)
         end
         function class:onClose()
             MessageDialog.onClose(self)
-            self.owner = nil
+            self.spec = nil
         end
         keypad = MessageDialog.new(nil, mt)
         local root = g_gui:loadGui(directory .. "gui/AmountEntry.xml", keypadName, keypad)
-        if not root then keypad = nil; return end
-        for _, id in ipairs({"upeReadout","upeApply","upeDigit1","upeErase","upeBack","upeCaption","upeLimit"}) do
+        if not root then keypad = nil; return false end
+        for _, id in ipairs({"upeReadout","upeApply","upeDigit1","upeErase","upeBack","upeCaption","upeLimit","upeDecimal"}) do
             keypad[id] = root:getDescendantById(id)
         end
         EnhancedLayouts.scaleAddonDialog(root, keypad)
-        EnhancedNavigation.attachKeypad(root, keypad)
+        keypad.navigation = EnhancedNavigation.attachKeypad(root, keypad)
     end
-    keypad.owner, keypad.replace = dialog, true
-    local raw = tostring(dialog.upeAmountRaw or dialog.loanAmount or "")
-    keypad.raw = tostring(amountValue(raw, dialog.maxLoanAmount) or raw)
-    keypad.upeCaption:setText(g_i18n:getText("upeui_amount"))
-    local limit = dialog.upeLimitLabel and dialog.maxLoanText
-    keypad.upeLimit:setText(limit and (dialog.upeLimitLabel:getText() .. " " .. limit:getText()) or "")
+    keypad.spec, keypad.replace = spec, true
+    keypad.raw = tostring(spec.initial or "")
+    keypad.upeCaption:setText(spec.caption)
+    keypad.upeLimit:setText(spec.context or "")
+    keypad.upeDecimal:setVisible(spec.decimal == true)
     g_gui:showDialog(keypadName)
+    return true
+end
+
+function EnhancedForms.openAmount(dialog)
+    if not dialog.upeLoanAmount then return end
+    local raw = tostring(dialog.upeAmountRaw or dialog.loanAmount or "")
+    local limit = dialog.upeLimitLabel and dialog.maxLoanText
+    return EnhancedForms.openNumber({
+        initial=amountValue(raw, dialog.maxLoanAmount) or raw,
+        caption=g_i18n:getText("upeui_amount"),
+        context=limit and (dialog.upeLimitLabel:getText() .. " " .. limit:getText()),
+        valid=function(text) return amountValue(text, dialog.maxLoanAmount) ~= nil end,
+        commit=function(text) setAmount(dialog, text) end
+    })
+end
+
+-- Use the field's declared input type. A vehicle name containing digits is
+-- still a text field. The loan uses its own validation and quote callbacks.
+function EnhancedForms.bindNumberField(field)
+    local kind = (field.typeName or ""):lower()
+    if kind ~= "textinput" and kind ~= "textinputelement" then return end
+    local numeric = field.imeKeyboardType
+    if field.upeNumberField or field.id == "upeLoanAmount" or
+        (numeric ~= "number" and numeric ~= "numeric" and numeric ~= "decimal") then return end
+    local native = field.onFocusActivate
+    field.upeNumberField = true
+    function field:onFocusActivate(...)
+        if g_inputBinding:getInputHelpMode() ~= GS_INPUT_HELP_MODE_GAMEPAD then return native(self, ...) end
+        local decimal = numeric == "decimal"
+        return EnhancedForms.openNumber({
+            initial=self:getText(), caption=self.imeTitle or g_i18n:getText("upeui_number"),
+            decimal=decimal, maxCharacters=self.maxCharacters,
+            valid=function(raw)
+                if not raw:match(decimal and "^%d*%.?%d+$" or "^%d+$") then return false end
+                for i = 1, #raw do
+                    if self.getIsUnicodeAllowed and not self:getIsUnicodeAllowed(raw:byte(i)) then return false end
+                end
+                return true
+            end,
+            commit=function(raw)
+                self:setText(raw)
+                self:raiseCallback("onTextChangedCallback", self, self:getText())
+                self:raiseCallback("onEnterPressedCallback", self)
+            end
+        })
+    end
+end
+
+-- SalesPanel supplies this editor in both supported releases. Keep the native
+-- keyboard editor and the original completion callback (including MP dispatch).
+function EnhancedForms.installPriceEntry(page)
+    local original = page.onEditSaleClick
+    if not original or not page.onEditPriceInputComplete then return end
+    function page:onEditSaleClick(index)
+        local listing = self.activeSaleListings and self.activeSaleListings[index+1]
+        if not listing or listing.status ~= "searching" then return original(self, index) end
+        local function current()
+            for _, item in ipairs(self.activeSaleListings or {}) do
+                if item.id == listing.id and item.status == "searching" then return item end
+            end
+        end
+        local function commit(raw)
+            local item = current()
+            if item then
+                self.pendingEditListing = item
+                self:onEditPriceInputComplete(raw)
+            end
+        end
+        if g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then
+            local opened = EnhancedForms.openNumber({
+                initial=listing.askingPrice, decimal=true, caption=g_i18n:getText("upeui_askingPrice"), context=listing.vehicleName,
+                valid=function(raw)
+                    local n = tonumber(raw)
+                    return raw:match("^%d*%.?%d+$") and n and n > 0 and n <= 100000000 and current() ~= nil
+                end,
+                commit=commit
+            })
+            if opened then return end
+        end
+        if TextInputDialog and TextInputDialog.show then
+            local price = listing.askingPrice or 0
+            local prompt = string.format(g_i18n:getText("usedplus_sp_editPricePrompt"),
+                listing.vehicleName or g_i18n:getText("usedplus_common_unknown"), g_i18n:formatMoney(price, 0, true, true))
+            return TextInputDialog.show(function(text, confirmed)
+                if confirmed then commit(text) end
+            end, nil, tostring(price), prompt)
+        end
+        return original(self, index)
+    end
 end
 
 local function installUsedOffer(dialog)

@@ -1,3 +1,4 @@
+dofile("scripts/InterfaceStyle.lua")
 -- Exercise the widget paint and GUI action hooks without a running game.
 unpack = unpack or table.unpack
 dofile("scripts/CreditAppearance.lua")
@@ -77,3 +78,22 @@ btn.parent.elements={{inputActionName="MENU_PAGE_NEXT",getIsVisible=function()re
 gui:update(16);assert(btn.inputActionName=="USEDPLUS_TIRES")
 btn.visible=false;gui:update(16);assert(next(handlers)==nil)
 print("Passed five score bands, refreshed highlight, keyboard, gamepad, rebinding, dealer collisions and modal isolation.")
+
+InputAction.MENU_EXTRA_1, InputAction.MENU_EXTRA_2, InputAction.MENU_ACTIVATE = "MENU_EXTRA_1","MENU_EXTRA_2","MENU_ACTIVATE"
+local parent={elements={}}
+local function clone()
+    local button=setmetatable({parent=parent,visible=true,onFocusActivate=function(self)self.count=(self.count or 0)+1 end},{__index=btn})
+    table.insert(parent.elements,button)
+    return button
+end
+local search,inspect,finance,repaint=clone(),clone(),clone(),clone()
+inspect.visible=false
+local shop={usedPlusInspectButton=inspect,usedPlusSearchButton=search,usedPlusFinanceButton=finance,usedPlusRepaintButton=repaint}
+gui.currentListener={target=shop}
+gui:update(16)
+assert(search.inputActionName=="MENU_EXTRA_1" and finance.inputActionName=="MENU_EXTRA_2" and repaint.inputActionName=="MENU_ACTIVATE")
+gui.frameInputHandled=false;gui:onMenuInput("MENU_EXTRA_1",1);assert(search.count==1 and not inspect.count)
+search.visible=false;inspect.visible=true;gui:update(16)
+gui.frameInputHandled=false;gui:onMenuInput("MENU_EXTRA_1",1);assert(inspect.count==1)
+gui.frameInputHandled=false;gui:onMenuInput("MENU_ACTIVATE",1);assert(repaint.count==1)
+print("Passed native dealer clone bindings and workshop repaint collision checks.")

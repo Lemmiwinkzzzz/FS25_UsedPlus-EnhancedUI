@@ -128,31 +128,58 @@ end
 
 -- Draw the navigation legend after the native bottom bar. Using its first visible
 -- button as the endpoint keeps the two sets of commands from overlapping.
+function EnhancedDashboard.hintBounds(screen)
+    local buttons = screen.target.buttonsPanel
+    if not buttons then return end
+    local _, b, _, t = buttons:getBorders()
+    local left, right = .013, .51
+    for _, btn in ipairs(buttons.elements or {}) do
+        if btn:getIsVisible() then local buttonLeft = btn:getBorders(); right = math.min(right, buttonLeft) end
+    end
+    if t <= b then return end
+    return left,b,right-.01,t
+end
+
 function EnhancedDashboard.attachFooter(screen, scope)
     if screen.upeFooterPage == scope then return end
     if not screen.upeFooterPage then
+        -- FS25 reuses these footer buttons on every menu tab. Use the source
+        -- caption only while this frame owns the bar, then restore the profile.
+        local menu = screen.target
+        for _, button in ipairs(menu.menuButton or {}) do
+            local drawButton = button.draw
+            if drawButton then
+                function button:draw(...)
+                    local scope = screen.upeFooterPage
+                    if not scope or menu.currentPage ~= scope.page then return drawButton(self,...) end
+                    local align, vertical, indent = self.textAlignment, self.textVerticalAlignment, self.firstLineIndentation
+                    local offset, shadow = self.getTextOffset, self.getText2Offset
+                    EnhancedButtonText.center(self)
+                    drawButton(self,...)
+                    self.textAlignment, self.textVerticalAlignment, self.firstLineIndentation = align, vertical, indent
+                    self.getTextOffset, self.getText2Offset = offset, shadow
+                end
+            end
+            local native = button.setTextInternal
+            function button:setTextInternal(value,...)
+                local active = screen.upeFooterPage
+                if not active or menu.currentPage ~= active.page then return native(self,value,...) end
+                local upper = self.textUpperCase
+                self.textUpperCase = false
+                local changed = native(self,EnhancedStyle.caption(value),...)
+                self.textUpperCase = upper
+                return changed
+            end
+        end
         local draw = screen.draw
         function screen:draw(...)
             draw(self, ...)
             local s = self.upeFooterPage
-            if g_gui.currentListener ~= self or self.target.currentPage ~= s.page or not s.help then return end
-            local buttons = self.target.buttonsPanel
-            if not buttons then return end
-            local _, b, _, t = buttons:getBorders()
-            local left, right = .013, .51
-            for _, btn in ipairs(buttons.elements or {}) do
-                if btn:getIsVisible() then local buttonLeft = btn:getBorders(); right = math.min(right, buttonLeft) end
-            end
-            if t <= b or right-left < .12 then return end
-            local height = math.min((t-b)*.44, .0155)
-            setTextAlignment(RenderText.ALIGN_LEFT)
-            setTextBold(false)
-            local width = getTextWidth(height, s.help)
-            if width > 0 then height = height*math.min(1,(right-left-.01)/width) end
-            setTextColor(.88,.93,.86,1)
-            renderText(left, (b+t-height)/2, height, s.help)
-            setTextColor(1,1,1,1)
+            if g_gui.currentListener ~= self or self.target.currentPage ~= s.page or not s.prompts then return end
+            local left,b,right,t = EnhancedDashboard.hintBounds(self)
+            if left then EnhancedNavigation.drawHints(s, left,b,right,t) end
         end
     end
     screen.upeFooterPage = scope
+    scope.page:setMenuButtonInfoDirty()
 end
