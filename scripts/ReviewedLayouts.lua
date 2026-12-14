@@ -78,7 +78,6 @@ local function fitFooterButton(button, width)
     local a = button.changes
     a.size, a.absoluteSizeOffset, a.margin = pair(width,42), pair(0,0), "0px 0px 0px 0px"
     a.anchors, a.pivot = "0 0 0 0", "0 0"
-    a.textAutoWidth, a.fitToContent, a.textLayoutMode, a.textMinSize = "false", "false", "resize", "11px"
     a.textMaxWidth = math.floor(width*0.64) .. "px"
 end
 
@@ -299,9 +298,7 @@ local function maintenance(tree)
     bar.changes.flowDirection, bar.changes.elementSpacing = "horizontal", "0px"
     close.changes.anchors, close.changes.pivot = "0 0 0 0", "0 0"
     close.changes.size, close.changes.margin, close.changes.absoluteSizeOffset = pair(169, 42), "0px 0px 0px 0px", pair(0,0)
-    close.changes.textAutoWidth, close.changes.clipping = "false", "true"
-    close.changes.fitToContent, close.changes.textLayoutMode = "false", "resize"
-    close.changes.textMaxWidth, close.changes.textMinSize = "95px", "11px"
+    close.changes.clipping, close.changes.textMaxWidth = "true", "95px"
     close.changes.inputAction = "MENU_BACK"
     box(add(content, "Text", {id="upeNavigationHint", profile="fs25_textDefault", text=""}), 14, 605, 501, 39, 13)
     panel.changes.name = "upeMaintenancePanel"
@@ -358,9 +355,8 @@ local function usedOffer(tree)
             local w = buy and 205 or inspect and 180 or 134
             n.changes.anchors, n.changes.pivot = "0 0 0 0", "0 0"
             n.changes.size, n.changes.margin = pair(w,40), "0px 0px 0px 0px"
-            n.changes.absoluteSizeOffset, n.changes.textAutoWidth, n.changes.fitToContent = pair(0,0), "false", "false"
+            n.changes.absoluteSizeOffset = pair(0,0)
             n.changes.inputAction = buy and "MENU_CANCEL" or inspect and "MENU_ACTIVATE" or "MENU_BACK"
-            n.changes.textLayoutMode, n.changes.textMinSize = "resize", "11px"
         else n.changes.visible = "false" end
     end
     box(content.children[#content.children], 14, 514, 425, 43, 13)
@@ -392,8 +388,7 @@ local function fluidTank(tree)
     local function action(n, width, binding)
         n.changes.anchors, n.changes.pivot = "0 0 0 0", "0 0"
         n.changes.size, n.changes.margin, n.changes.absoluteSizeOffset = pair(width, 42), "0px 0px 0px 0px", pair(0, 0)
-        n.changes.fitToContent, n.changes.textAutoWidth, n.changes.textLayoutMode = "false", "false", "resize"
-        n.changes.textMinSize, n.changes.inputAction = "11px", binding
+        n.changes.inputAction = binding
     end
     action(bar.items.purchaseButton, 202, "MENU_CANCEL")
     action(bar.items.cancelButton, 136, "MENU_BACK")
@@ -432,9 +427,17 @@ local bindings = {buttonOK="MENU_CANCEL", buttonActivate="MENU_ACTIVATE", button
 local function bindActions(panel, name)
     local bar = assert(panel.items.fs25_dialogButtonBox)
     bar.changes.name = "upeFooterActions"
-    local used = {}
+    local used, sizes = {}, {}
     for _, child in ipairs(bar.children) do
         if child.tag == "Button" then
+            -- FS25 loads the text before ButtonElement reads fitToContent.
+            -- A resize here can re-enter setTextInternal via setSize and
+            -- updateAbsolutePosition. Fit captions only when the dialog opens.
+            local a = child.changes
+            a.textLayoutMode, a.textMaxNumLines = "overflow", "1"
+            a.fitToContent, a.textAutoWidth, a.textAutoHeight = "false", "false", "false"
+            local w, h = a.size:match("^(%d+)px (%d+)px$")
+            sizes[child.id] = {width=assert(tonumber(w)), height=assert(tonumber(h))}
             local action = bindings[child.profile]
             if bar.counts.Button == 1 and child.profile == "buttonOK" then
                 action = "MENU_BACK" -- informational acknowledgement closes its window
@@ -453,6 +456,7 @@ local function bindActions(panel, name)
         nav.items.prevButton.changes.inputAction = "MENU_PAGE_PREV"
         nav.items.nextButton.changes.inputAction = "MENU_PAGE_NEXT"
     end
+    return sizes
 end
 
 local layouts = {TakeLoanDialog=loan, CreditReportDialog=report, UnifiedPurchaseDialog=purchase, UsedVehiclePreviewDialog=usedOffer, FluidPurchaseDialog=fluidTank,
@@ -469,10 +473,13 @@ function EnhancedLayouts.apply(xml, filename)
     -- An unfamiliar upstream structure keeps its own layout intact.
     local panel = tree.items.dialogElement
     if not fn and not panel then return end
-    local ok, err = pcall(function()
+    local ok, result = pcall(function()
         (fn or standardFooter)(tree, xml)
-        if panel then bindActions(panel, name) end
+        if panel then return bindActions(panel, name) end
     end)
-    if ok then writeTree(xml, tree)
-    else Logging.warning("[UsedPlus Enhanced UI] Using installed layout for %s: %s", filename, tostring(err)) end
+    if ok then
+        writeTree(xml, tree)
+        return result
+    end
+    Logging.warning("[UsedPlus Enhanced UI] Using installed layout for %s: %s", filename, tostring(result))
 end

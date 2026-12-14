@@ -82,6 +82,16 @@ local function captureElement(layout, element, isPanel)
         end
     end
 
+    -- A native profile may have already fitted the button to its first glyph.
+    -- Retain the intended hit area without calling setSize during preloading.
+    if kind == "button" and element.parent and element.parent.name == "upeFooterActions" then
+        local sizes = layout.root.upeFooterSizes
+        local authored = sizes and sizes[element.id]
+        if authored then
+            entry.width, entry.height = authored.width, authored.height
+            layout.footer = element.parent
+        end
+    end
     EnhancedButtonText.collect(layout, entry)
     table.insert(layout.entries, entry)
     if (kind == "button" and element.onClickCallback ~= nil) or kind == "multitextoption" or kind == "slider" or entry.isTextInput then
@@ -417,6 +427,7 @@ local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY)
             element:setTextInternal(element.sourceText, nil, true)
         end
     end
+    if layout.footer then layout.footer:invalidateLayout() end
     if layout.panel ~= nil then
         local panel = layout.panel
         local x, y = panel:getBorders()
@@ -805,20 +816,24 @@ end
 if Gui ~= nil and Gui.loadGui ~= nil and not g_dedicatedServer then
     local loadRec = Gui.loadGuiRec
     if loadRec then
-        function Gui:loadGuiRec(xml, key, parent, target)
+        function Gui:loadGuiRec(xml, key, parent, target, ...)
             if key == "GUI" and isUsedPlusGui(parent.xmlFilename) then
-                EnhancedLayouts.apply(xml, parent.xmlFilename:gsub("\\", "/"))
+                -- Preview diagnostic: FS25's streaming callback omits the GUI
+                -- filename on failure and UsedPlus loads dialogs in pairs order.
+                Logging.info("[UsedPlus Enhanced UI] Loading %s", parent.xmlFilename:match("([^/\\]+)$"))
+                parent.upeFooterSizes = EnhancedLayouts.apply(xml, parent.xmlFilename:gsub("\\", "/"))
                 EnhancedStyle.prepare(xml,key,"FS25_UsedPlus")
             elseif key == "GUI" and parent.xmlFilename and (parent.xmlFilename == addonDirectory.."gui/AmountEntry.xml" or parent.xmlFilename == addonDirectory.."gui/VehicleWorkshop.xml") then
                 EnhancedStyle.prepare(xml,key,addonName)
             end
-            return loadRec(self, xml, key, parent, target)
+            return loadRec(self, xml, key, parent, target, ...)
         end
     end
     local loadGui = Gui.loadGui
     function Gui:loadGui(path, name, controller, ...)
+        if not isUsedPlusGui(path) then return loadGui(self, path, name, controller, ...) end
         local root = loadGui(self, path, name, controller, ...)
-        if root ~= nil and isUsedPlusGui(path) then
+        if root ~= nil then
             local ok, err = pcall(patchView, root, controller, name)
             if not ok then
                 Logging.warning("[UsedPlus Enhanced UI] Could not adapt %s: %s", name, tostring(err))
