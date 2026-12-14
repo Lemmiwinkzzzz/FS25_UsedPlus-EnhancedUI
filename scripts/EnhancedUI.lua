@@ -92,6 +92,9 @@ local function captureElement(layout, element, isPanel)
             layout.footer = element.parent
         end
     end
+    if element.id == "upeNavigationHint" or element.id == "workshopHint" then
+        layout.hint = entry
+    end
     EnhancedButtonText.collect(layout, entry)
     table.insert(layout.entries, entry)
     if (kind == "button" and element.onClickCallback ~= nil) or kind == "multitextoption" or kind == "slider" or entry.isTextInput then
@@ -347,9 +350,9 @@ local function getUiScale()
     return isPositive(scale) and scale or 1
 end
 
-local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY)
+local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY, extra)
     if layout.xScale == xScale and layout.yScale == yScale and layout.fontScale == fontScale
-        and layout.offsetX == offsetX and layout.offsetY == offsetY then
+        and layout.offsetX == offsetX and layout.offsetY == offsetY and layout.footerExtra == extra then
         return false
     end
 
@@ -357,6 +360,19 @@ local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY)
         local element = entry.element
         local x, y = entry.x * xScale, entry.y * yScale
         local width, height = entry.width * xScale, entry.height * yScale
+        if extra > 0 then
+            -- Extend only the hint slot and its containers. The actions either
+            -- follow the slot or share its vertical center.
+            local id = element.id
+            if element == layout.panel or entry == layout.hint or element == layout.hint.element.parent
+                or id == "workshopSurface" or id == "workshopFooter" then
+                height = height + extra
+            elseif element == layout.footer then
+                y = y - (layout.panel.name == "upeStandardFooter" and extra or extra/2)
+            elseif id == "repairActions" or id == "tiresActions" or id == "inspectionActions" or id == "gateActions" then
+                y = y - extra
+            end
+        end
         if entry.isPanel then
             x, y = x + offsetX, y + offsetY
         end
@@ -435,6 +451,7 @@ local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY)
             panel.position[2] + offsetY - y - layout.centerY * yScale)
     end
     layout.xScale, layout.yScale, layout.fontScale = xScale, yScale, fontScale
+    layout.footerExtra = extra
     layout.offsetX, layout.offsetY = offsetX, offsetY
     return true
 end
@@ -489,13 +506,18 @@ local function applyLayout(layout)
     local uiScale = getUiScale()
     local referenceScale = uiScale / (REFERENCE_HEIGHT * pixelY)
     local xScale, yScale, fontScale, shiftX, shiftY
+    local extra = 0
 
     if layout.panel ~= nil then
         local scale = math.min(referenceScale * DIALOG_ENLARGEMENT,
             DIALOG_SAFE_FRACTION * (right - left) / (layout.width * pixelX),
             DIALOG_SAFE_FRACTION * (top - bottom) / (layout.height * pixelY))
+        if layout.hint then
+            layout.hintMode = g_inputBinding:getInputHelpMode()
+            scale, extra = EnhancedNavigation.fitFooter(layout, scale, DIALOG_SAFE_FRACTION * (top-bottom))
+        end
         xScale, yScale = scale * pixelX, scale * pixelY
-        fontScale, shiftX, shiftY = yScale, (left + right) / 2, (bottom + top) / 2
+        fontScale, shiftX, shiftY = yScale, (left + right) / 2, (bottom + top - extra) / 2
     else
         left, bottom, right, top = pageBounds(layout, pixelX, pixelY)
         local panelLeft, panelBottom = layout.container:getBorders()
@@ -513,9 +535,9 @@ local function applyLayout(layout)
     if layout.header ~= nil then
         layout.header:setVisible(false)
     end
-    if resize(layout, xScale, yScale, fontScale, shiftX, shiftY) and not layout.logged then
+    if resize(layout, xScale, yScale, fontScale, shiftX, shiftY, extra) and not layout.logged then
         Logging.info("[UsedPlus Enhanced UI] %s layout applied (UI %.0f%%, content %.0f x %.0f px)",
-            layout.root.name, uiScale * 100, layout.width * xScale / pixelX, layout.height * yScale / pixelY)
+            layout.root.name, uiScale * 100, layout.width * xScale / pixelX, (layout.height * yScale + extra) / pixelY)
         layout.logged = true
     end
 end
@@ -703,7 +725,7 @@ local function patchDialog(root, dialog, layout)
             local l,b,r,t = self:getBorders()
             drawFilledRect(l,b,r-l,t-b,.020,.025,.021,1)
             local footerHeight = self.name == "upeStandardFooter" and 76 or scope and scope.tank and 53 or 44
-            drawFilledRect(l,b,r-l,footerHeight * (layout.yScale or layout.heightUnit),.013,.017,.014,1)
+            drawFilledRect(l,b,r-l,footerHeight * (layout.yScale or layout.heightUnit) + (layout.footerExtra or 0),.013,.017,.014,1)
             panelDraw(self, ...)
         end
     end
@@ -725,7 +747,8 @@ local function patchDialog(root, dialog, layout)
         update(self, dt)
         if g_gui.currentListener == root and FocusManager.currentGui == root.name then
             EnhancedNavigation.refresh(scope)
-            if layout.pixelX ~= g_pixelSizeX or layout.pixelY ~= g_pixelSizeY or layout.uiScale ~= getUiScale() then
+            if layout.pixelX ~= g_pixelSizeX or layout.pixelY ~= g_pixelSizeY or layout.uiScale ~= getUiScale()
+                or layout.hint and layout.hintMode ~= g_inputBinding:getInputHelpMode() then
                 applyLayout(layout)
             end
             if g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then

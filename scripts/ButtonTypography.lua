@@ -86,11 +86,12 @@ function EnhancedButtonText.collect(layout, entry)
     end
 end
 
--- Convert 18 display pixels to GIANTS normalized height at any resolution.
--- Only the player's UI setting changes it. Geometry determines line breaks.
+-- Use 18 px at 1080p. Keep at least 18 px on smaller displays before
+-- applying the player's UI scale. All captions and hints share this height.
 function EnhancedButtonText.size(uiScale)
     uiScale = uiScale or (g_gameSettings and g_gameSettings:getValue("uiScale"))
-    return 18 * (type(uiScale) == "number" and uiScale > 0 and uiScale or 1) * g_pixelSizeY
+    local scale = type(uiScale) == "number" and uiScale > 0 and uiScale or 1
+    return 18 * scale * math.max(g_pixelSizeY, 1/1080)
 end
 
 function EnhancedButtonText.apply(layout)

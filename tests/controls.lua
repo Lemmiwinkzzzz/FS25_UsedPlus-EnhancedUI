@@ -198,7 +198,8 @@ setTextVerticalAlignment=function() end
 g_screenAspectRatio=16/9
 getTextWidth=function(size,label) return size*#label*.5/g_screenAspectRatio end
 renderText=function(x,y,size,label)
-    assert(size==18*scale*g_pixelSizeY)
+    local height = 1/g_pixelSizeY
+    assert(math.abs(size*height - math.max(18, height/60)*scale)<1e-8)
     drawn(label,x,y-size/2,getTextWidth(size,label),size)
 end
 ButtonOverlay={new=function() return {
@@ -234,7 +235,7 @@ tap("MENU_AXIS_LEFT_RIGHT",1,false)
 assert(focus.id=="upeDigit2","keyboard inherited a held D-pad direction")
 for _,res in ipairs({{1280,800},{1920,1080},{3440,1440},{3840,2160}}) do
     g_pixelSizeX,g_pixelSizeY,g_screenAspectRatio=1/res[1],1/res[2],res[1]/res[2]
-    for _,ui in ipairs({.75,1,1.25}) do
+    for _,ui in ipairs({.75,1,1.1,1.25}) do
         scale=ui
         for _,mode in ipairs({1,0}) do
             inputMode=mode; labels={}; padRoot:draw()
@@ -242,7 +243,7 @@ for _,res in ipairs({{1280,800},{1920,1080},{3440,1440},{3840,2160}}) do
         end
     end
 end
-print("Passed keypad hint bounds and centering at four resolutions and three UI scales.")
+print("Passed keypad hint bounds and centering at four resolutions and four UI scales.")
 g_pixelSizeX,g_pixelSizeY,g_screenAspectRatio,scale=1/1920,1/1080,16/9,1
 inputMode=1
 padView:onDigit1();padView:onDigit2()

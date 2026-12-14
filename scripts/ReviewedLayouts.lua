@@ -92,7 +92,7 @@ local function base(tree, w, h, title)
     box(hint, 14, h - 41, w - 365, 38, 13)
     if title == "tl_title" or title == "up_title" or title == "cr_title" then
         local actionWidth = bar.counts.Button == 1 and 168 or 422
-        box(hint, 14, h-41, w-actionWidth-40, 38, 13)
+        box(hint, 14, h-42, w-actionWidth-40, 38, 13)
         box(bar, w-actionWidth-12, h-44, actionWidth, 42)
         bar.changes.profile, bar.changes.flowDirection = "emptyPanel", "horizontal"
         bar.changes.numFlows, bar.changes.alignmentX = "1", "right"

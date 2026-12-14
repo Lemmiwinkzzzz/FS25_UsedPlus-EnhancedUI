@@ -226,9 +226,7 @@ end
 
 local keycap
 local lime = {0.68, 0.92, 0, 1}
--- Used by both the dialog footer slots and the dashboard's native menu bar.
-function EnhancedNavigation.drawHints(s, left, bottom, right, top)
-    if not s.prompts or #s.prompts == 0 or top <= bottom then return end
+local function arrangeHints(s, prompts, available)
     if not keycap then
         keycap = ButtonOverlay.new()
         keycap:setColor(lime[1], lime[2], lime[3], 1, 0.012, 0.025, 0.009, 1)
@@ -239,33 +237,63 @@ function EnhancedNavigation.drawHints(s, left, bottom, right, top)
     local unit = height / g_screenAspectRatio
     local gap, lineHeight = unit * .65, height * 1.12
     setTextBold(false)
-    setTextAlignment(RenderText.ALIGN_LEFT)
 
-    local function arrange()
-        local rows = {{width = 0}}
-        for i, prompt in ipairs(s.prompts) do
-            local glyphWidth = prompt.icons and (#prompt.icons + (#prompt.icons-1)*.1)*unit
-                or keycap:getButtonWidth(prompt.key, height)
-            setTextBold(true)
-            local width = glyphWidth + unit*.22 + getTextWidth(size,prompt.label)
-            setTextBold(false)
-            local row = rows[#rows]
-            if #row > 0 and (row.width + gap + width > right-left or s.tank and i == 3) then
-                row = {width = 0}
-                table.insert(rows, row)
-            end
-            local offset = #row > 0 and row.width + gap or 0
-            table.insert(row, {prompt=prompt, offset=offset, glyphWidth=glyphWidth})
-            row.width = offset + width
+    local rows = {{width = 0}}
+    for i, prompt in ipairs(prompts) do
+        local glyphWidth = prompt.icons and (#prompt.icons + (#prompt.icons-1)*.1)*unit
+            or keycap:getButtonWidth(prompt.key, height)
+        setTextBold(true)
+        local width = glyphWidth + unit*.22 + getTextWidth(size,prompt.label)
+        setTextBold(false)
+        local row = rows[#rows]
+        if #row > 0 and (row.width + gap + width > available or s.tank and i == 3) then
+            row = {width = 0}
+            table.insert(rows, row)
         end
-        return rows
+        local offset = #row > 0 and row.width + gap or 0
+        table.insert(row, {prompt=prompt, offset=offset, glyphWidth=glyphWidth})
+        row.width = offset + width
     end
+    return rows, height, lineHeight, unit, size
+end
 
-    local rows = arrange()
+-- Reserve enough space for any focus target. Moving focus must not move
+-- the controls. Measure only when a dialog opens or display/input settings change.
+function EnhancedNavigation.fitFooter(layout, scale, limit)
+    local s, slot = screens[layout.root], layout.hint
+    if not s or not slot then return scale, 0 end
+    local pad, sets = isPad(), {}
+    for _, el in ipairs(s.controls) do
+        local prompts = hints(s, pad, el)
+        if #prompts > 0 then table.insert(sets, prompts) end
+    end
+    local required = 0
+    -- A taller footer can reduce dialog width and force another wrap.
+    -- Each pass adds at least one row or stops.
+    while true do
+        local width = slot.width * scale * g_pixelSizeX
+        local previous = required
+        for _, prompts in ipairs(sets) do
+            local rows, height, step = arrangeHints(s, prompts, width)
+            required = math.max(required, height + (#rows-1)*step)
+        end
+        if required == previous or required <= slot.height * scale * g_pixelSizeY then break end
+        local fit = (limit-required) / ((layout.height-slot.height)*g_pixelSizeY)
+        if fit <= 0 or fit >= scale then break end
+        scale = fit
+    end
+    return scale, math.max(0, required-slot.height*scale*g_pixelSizeY)
+end
+
+-- Used by both the dialog footer slots and the dashboard's native menu bar.
+function EnhancedNavigation.drawHints(s, left, bottom, right, top)
+    if not s.prompts or #s.prompts == 0 or top <= bottom then return end
+    setTextAlignment(RenderText.ALIGN_LEFT)
+    local rows, height, lineHeight, unit, size = arrangeHints(s, s.prompts, right-left)
     if s.page and (#rows > 1 or rows[1].width > right-left) then
         -- When native actions fill the bottom bar, keep the legend immediately above it.
         bottom, right = top, 1-left
-        rows = arrange()
+        rows = arrangeHints(s, s.prompts, right-left)
         top = bottom + #rows*lineHeight
         drawFilledRect(left,bottom,right-left,top-bottom,.055,.08,.07,1)
     end
