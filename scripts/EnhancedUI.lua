@@ -818,9 +818,6 @@ if Gui ~= nil and Gui.loadGui ~= nil and not g_dedicatedServer then
     if loadRec then
         function Gui:loadGuiRec(xml, key, parent, target, ...)
             if key == "GUI" and isUsedPlusGui(parent.xmlFilename) then
-                -- Preview diagnostic: FS25's streaming callback omits the GUI
-                -- filename on failure and UsedPlus loads dialogs in pairs order.
-                Logging.info("[UsedPlus Enhanced UI] Loading %s", parent.xmlFilename:match("([^/\\]+)$"))
                 parent.upeFooterSizes = EnhancedLayouts.apply(xml, parent.xmlFilename:gsub("\\", "/"))
                 EnhancedStyle.prepare(xml,key,"FS25_UsedPlus")
             elseif key == "GUI" and parent.xmlFilename and (parent.xmlFilename == addonDirectory.."gui/AmountEntry.xml" or parent.xmlFilename == addonDirectory.."gui/VehicleWorkshop.xml") then
