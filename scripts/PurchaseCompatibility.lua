@@ -312,6 +312,9 @@ local function startMultiplayerChecks(mission)
 
     local environment = getUsedPlusEnvironment()
     local usedPlus = environment and rawget(environment, "UsedPlus")
+    if environment and EnhancedNotifications then
+        EnhancedNotifications.install(environment, mission, hook, isActive)
+    end
     if type(usedPlus) == "table" and usedPlus.VERSION == SUPPORTED_USED_PLUS_VERSION then
         local existingHookCount = #hooks
         installUsedPlusChecks(environment, landSync)
