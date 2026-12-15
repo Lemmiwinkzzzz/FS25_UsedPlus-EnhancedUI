@@ -7,15 +7,15 @@ local guiName = "UsedPlusEnhancedVehicleWorkshop"
 local pages = {"repair", "tires", "inspection"}
 local formNames = {repair = "RepairDialog", tires = "TiresDialog", inspection = "MaintenanceReportDialog"}
 local footerSlots = {
-    payCashButton = {189,205}, financeButton = {404,206}, confirmButton = {354,256},
-    cancelButton = {622,166}, closeButton = {622,166}
+    payCashButton = {0,292}, financeButton = {304,250}, confirmButton = {228,326},
+    cancelButton = {566,222}, closeButton = {566,222}
 }
 local choices = {repair = {"quickButton25","quickButton50","quickButton75","quickButton100"},
                  tires = {"retreadButton","normalButton","qualityButton"}}
 local Workshop = {}
 local workshopMt = Class(Workshop, MessageDialog)
 local host, environment, incompatible, requestInspection
-local installed = {}
+local installed, dealers = {}, {}
 
 local function children(xml, path)
     local index, count = -1, getXMLNumOfChildren(xml, path)
@@ -140,6 +140,10 @@ local function prepare(xml, name)
             setXMLString(xml, child .. "#margin", "0px 0px 0px 0px")
             setXMLString(xml, child .. "#textAutoWidth", "false")
             setXMLString(xml, child .. "#fitToContent", "false")
+            setXMLString(xml, child .. "#textAutoHeight", "false")
+            setXMLString(xml, child .. "#textLayoutMode", "overflow")
+            setXMLString(xml, child .. "#textMaxNumLines", "1")
+            setXMLString(xml, child .. "#hideKeyboardGlyph", "false")
         else
             setXMLBool(xml, child .. "#visible", false)
         end
@@ -168,6 +172,7 @@ local function bindChildren(parent, delegate, prefix)
     for _, el in ipairs(parent.elements) do
         if el.id then
             delegate[el.id] = el
+            el.upeWorkshopSlot = footerSlots[el.id]
             -- Each page has a vehicleNameText and a few other shared IDs.
             -- The screen controller's native field exposure must see unique names.
             el.id = prefix .. el.id
@@ -220,6 +225,11 @@ local function sourceSession(page, vehicle, farm, mode, quote, reportReady, deal
     local settings = env.UsedPlusSettings
     local rvb = env.ModCompatibility and env.ModCompatibility.rvbInstalled
     local tiresHere = screen and allowedButton(screen.usedPlusTiresButton)
+    local inspectHere = screen and allowedButton(screen.usedPlusInspectButton)
+    local merged = screen and dealers[screen]
+    if merged and merged.inspect == screen.usedPlusInspectButton then
+        inspectHere = tiresHere and not merged.inspect:getIsDisabled()
+    end
     local repairHere = screen and not rvb and allowedButton(screen.repairButton or screen.buttonRepair)
         and (not settings or settings:get("enablePartialRepair") ~= false)
     -- RVB supplies its selected parts, quote and completion callback when it
@@ -229,7 +239,7 @@ local function sourceSession(page, vehicle, farm, mode, quote, reportReady, deal
         vehicle = vehicle, farmId = farm, mode = mode or (page == "repair" and "both" or "repair"), quote = quote,
         repairAllowed = page == "repair" or repairHere,
         tiresAllowed = page == "tires" or (tiresHere and wheels and #wheels > 0),
-        inspectAllowed = page == "inspection" or (screen and allowedButton(screen.usedPlusInspectButton)),
+        inspectAllowed = page == "inspection" or inspectHere,
         reportReady = reportReady, initialized = {}
     }
 end
@@ -271,13 +281,27 @@ function Workshop:select(page)
         s.initialized[page] = true
     end
     local primary = gated and self.requestInspection or form.payCashButton or form.confirmButton
-    EnhancedNavigation.workshopPage(self.navigation, primary, form.financeButton)
-    if FocusManager.currentGui == guiName then FocusManager:setFocus(self[page .. "Tab"]) end
+    local back = gated and self.gateBack or form.cancelButton or form.closeButton
+    EnhancedNavigation.workshopPage(self.navigation, primary, form.financeButton, back, self[page .. "Tab"])
 end
 
 function Workshop:selectRepair() self:select("repair") end
 function Workshop:selectTires() self:select("tires") end
 function Workshop:selectInspection() self:select("inspection") end
+
+function Workshop:changeTab(direction)
+    for i, page in ipairs(pages) do
+        if self.page == page then
+            for step = 1, #pages - 1 do
+                local nextPage = pages[1 + (i - 1 + direction * step) % #pages]
+                if available(self.session, nextPage) then
+                    self:select(nextPage)
+                    return
+                end
+            end
+        end
+    end
+end
 
 function Workshop:inspect()
     local s = self.session
@@ -312,8 +336,7 @@ function Workshop:stepSelection(element, direction)
         if form[id] == element then
             local nextButton = form[group[math.max(1, math.min(#group, i + direction))]]
             if nextButton ~= element and nextButton:getIsActive() then
-                FocusManager:setFocus(nextButton)
-                nextButton:onFocusActivate()
+                if FocusManager:setFocus(nextButton) then nextButton:onFocusActivate() end
             end
             return true
         end
@@ -360,6 +383,9 @@ local function loadHost()
             fragment.xml = xml
             controller.fragments[page] = fragment
             local form = environment[name].new()
+            -- FocusManager rejects any target whose name differs from the active
+            -- GUI. Keep each form as callback target inside the shared window.
+            form.name = guiName
             controller.forms[page] = form
             form.close = function()
                 if controller.session and controller.page == page then g_gui:closeDialogByName(guiName) end
@@ -392,6 +418,8 @@ local function loadHost()
         for _, id in ipairs({"inspectionGate","gateActions","requestInspection","gateBack","workshopHint","inspectionQuote"}) do
             controller[id] = assert(root:getDescendantById(id), id)
         end
+        controller.requestInspection.upeWorkshopSlot = footerSlots.confirmButton
+        controller.gateBack.upeWorkshopSlot = footerSlots.cancelButton
         local controls = {controller.repairTab, controller.tiresTab, controller.inspectionTab}
         for _, page in ipairs(pages) do
             local form = controller.forms[page]
@@ -432,6 +460,12 @@ local function open(entry, vehicle, farm, mode, quote, dealerScreen)
         return true
     end
     local s = sourceSession(page, vehicle, farm or g_currentMission:getFarmId(), mode, quote, reportReady, dealerScreen)
+    if entry == "workshop" then
+        for _, key in ipairs(pages) do
+            if available(s, key) then page = key; break end
+        end
+        if page == entry then return false end
+    end
     if not available(s, page) then return false end
     local controller = loadHost()
     if not controller then return false end
@@ -452,6 +486,40 @@ local function hook(object, key, callback)
     table.insert(installed, record)
 end
 
+-- Only the Dealer's two UsedPlus clones share this entry. Keep the native
+-- repair and paint quotes and the separate shop configuration controls.
+local function restoreDealer(screen)
+    local pair = dealers[screen]
+    if not pair then return end
+    pair.launcher.onClickCallback = pair.click
+    pair.launcher:setText(pair.text)
+    pair.inspect.inputActionName = pair.action
+    pair.inspect:setVisible(true)
+    dealers[screen] = nil
+end
+
+local function mergeDealer(screen)
+    if not screen or incompatible then return end
+    local launcher, inspect = screen.usedPlusTiresButton, screen.usedPlusInspectButton
+    local pair = dealers[screen]
+    if pair and pair.launcher == launcher and pair.inspect == inspect then return end
+    if pair then restoreDealer(screen) end
+    if not launcher or not inspect or launcher.parent ~= inspect.parent
+        or launcher.visible == false or inspect.visible == false then return end
+    dealers[screen] = {launcher=launcher, inspect=inspect, click=launcher.onClickCallback,
+        text=launcher:getText(), action=inspect.inputActionName}
+    inspect:setVisible(false)
+    inspect.inputActionName = nil
+    launcher:setText(g_i18n:getText("upeui_dealerWorkshop"))
+    launcher.onClickCallback = function()
+        local vehicle = screen.vehicle
+        if not vehicle or host and host.session then return end
+        if not open("workshop", vehicle, nil, nil, nil, screen) and incompatible then
+            restoreDealer(screen)
+        end
+    end
+end
+
 local lifecycle = {}
 function lifecycle:loadMap()
     local globals = getmetatable(_G)
@@ -459,6 +527,12 @@ function lifecycle:loadMap()
     if not env or #installed > 0 or not env.DialogLoader or not env.MaintenanceReportDialog or
         not env.RepairDialog or not env.TiresDialog or not env.WorkshopScreenExtension or not env.UsedPlusMaintenance then return end
     environment = env
+    if env.WorkshopScreenExtension.tryCreateInspectButton then
+        hook(env.WorkshopScreenExtension, "tryCreateInspectButton", function(original, extension, screen, ...)
+            original(extension, screen, ...)
+            mergeDealer(screen)
+        end)
+    end
     hook(env.DialogLoader, "show", function(original, name, method, ...)
         if method == "setVehicle" then
             if name == "TiresDialog" and open("tires", ...) then return true end
@@ -486,6 +560,7 @@ function lifecycle:deleteMap()
         h.active = false
         if h.object[h.key] == h.next then h.object[h.key] = h.prior end
     end
+    for screen in pairs(dealers) do restoreDealer(screen) end
     installed, environment, incompatible, requestInspection = {}, nil, nil, nil
     if host then host.session = nil end
     host = nil

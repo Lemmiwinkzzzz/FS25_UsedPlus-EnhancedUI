@@ -84,7 +84,12 @@ local function captureElement(layout, element, isPanel)
 
     -- A native profile may have already fitted the button to its first glyph.
     -- Retain the intended hit area without calling setSize during preloading.
-    if kind == "button" and element.parent and element.parent.name == "upeFooterActions" then
+    if element.upeWorkshopSlot then
+        entry.x, entry.y = element.upeWorkshopSlot[1], 0
+        entry.width, entry.height = element.upeWorkshopSlot[2], 38
+        -- Glyphs are loaded on open. A preloaded zero size would erase Esc.
+        entry.vectors.keyGlyphSize = nil
+    elseif kind == "button" and element.parent and element.parent.name == "upeFooterActions" then
         local sizes = layout.root.upeFooterSizes
         local authored = sizes and sizes[element.id]
         if authored then
@@ -444,6 +449,7 @@ local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY, extra
         end
     end
     if layout.footer then layout.footer:invalidateLayout() end
+    if layout.root.upeWorkshopScope then layout.root.upeWorkshopScope.pad = nil end
     if layout.panel ~= nil then
         local panel = layout.panel
         local x, y = panel:getBorders()
@@ -773,7 +779,7 @@ local function patchDialog(root, dialog, layout)
         draw(self, ...)
         if g_gui.currentListener == root and layout.uiScale then EnhancedButtonText.drawOverflow(layout) end
         if g_gui.currentListener == root and FocusManager.currentGui == root.name
-            and g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD then
+            and (root.upeWorkshopScope or g_inputBinding:getInputHelpMode() == GS_INPUT_HELP_MODE_GAMEPAD) then
             local focused = FocusManager:getFocusedElement()
             if layout.buttonSet[focused] and focused:canReceiveFocus() and not focused.upeDressed then
                 EnhancedStyle.focusOutline(focused)

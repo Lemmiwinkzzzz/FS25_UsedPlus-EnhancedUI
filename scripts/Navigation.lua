@@ -20,8 +20,35 @@ local function enabled(el)
         and (not el.getIsActive or el:getIsActive()) and el:canReceiveFocus()
 end
 
+-- The tabs, presets and footer are distinct rows. Geometry alone can skip
+-- the presets when a footer button is closer to the current column.
+local function workshopMove(s, from, dx, dy)
+    local row = s.rows[from]
+    if not row or not enabled(from) then
+        FocusManager:setFocus(s.tab)
+        return
+    end
+    local left, _, right = from:getBorders()
+    local best, rowGap, distance
+    for _, el in ipairs(s.controls) do
+        if el ~= from and enabled(el) then
+            local delta = s.rows[el] - row
+            local l, _, r = el:getBorders()
+            local offset = (l+r-left-right)/2
+            if (dx ~= 0 and delta == 0 and offset*dx > 0) or (dy ~= 0 and delta*dy < 0) then
+                local gap, shift = math.abs(delta), math.abs(offset)
+                if not best or gap < rowGap or (gap == rowGap and shift < distance) then
+                    best, rowGap, distance = el, gap, shift
+                end
+            end
+        end
+    end
+    if best then FocusManager:setFocus(best) end
+end
+
 local function move(s, dx, dy)
     local from = FocusManager:getFocusedElement()
+    if s.workshop then return workshopMove(s, from, dx, dy) end
     if not enabled(from) or not s.members[from] then
         for _, el in ipairs(s.controls) do
             if enabled(el) then FocusManager:setFocus(el); return end
@@ -57,7 +84,10 @@ local function cycle(el, sign)
 end
 
 local function adjust(s, el, direction)
-    if s.workshop then return s.dialog:stepSelection(el, direction) end
+    if s.workshop then
+        if not enabled(el) or not s.dialog:stepSelection(el, direction) then move(s, direction, 0) end
+        return
+    end
     if s.offer and el and (el.id or ""):match("^tier%a+Button$") then
         move(s, direction, 0) -- browsing an inspection quote must never order it
         return
@@ -125,6 +155,10 @@ local function process(s, action, value, analog)
         return true
     end
     if s.workshop then
+        if action == InputAction.MENU_PAGE_PREV or action == InputAction.MENU_PAGE_NEXT then
+            s.dialog:changeTab(action == InputAction.MENU_PAGE_NEXT and 1 or -1)
+            return true
+        end
         if action == InputAction.MENU_BACK then
             s.dialog:leave()
             return true
@@ -192,6 +226,10 @@ local function hints(s, pad, el)
         return prompts
     end
     if #s.controls <= 1 and not s.workshop and not s.page then return prompts end
+    if s.workshop and s.multipleTabs then
+        add("Previous", "Prev tab", "MENU_PAGE_PREV")
+        add("Next", "Next tab", "MENU_PAGE_NEXT")
+    end
     if s.portfolio then
         add("Previous", "Previous vehicle", "MENU_PAGE_PREV")
         add("Next", "Next vehicle", "MENU_PAGE_NEXT")
@@ -204,9 +242,8 @@ local function hints(s, pad, el)
     local selectLabel = "Select"
     if el and (el.typeName or ""):lower() == "multitextoption" then
         add(pad and "D-pad L/R" or "Left/Right", "Change value")
-    elseif s.workshop and (id:match("^repair_quickButton") or
-        id:match("^tires_.*Button$") and el ~= s.primary and el ~= s.dialog.forms.tires.cancelButton) then
-        add(pad and "D-pad L/R" or "Left/Right", "Change choice")
+    elseif s.workshop then
+        add(pad and "D-pad L/R" or "Left/Right", s.rows[el] == 2 and "Change choice" or "Move")
     elseif s.offer and id:match("^tier%a+Button$") then
         add(pad and "D-pad L/R" or "Left/Right", "Browse")
     elseif el and (el == s.dialog.upeLoanAmount or el.upeNumberField) then
@@ -356,6 +393,10 @@ local function refresh(s)
     s.pad, s.focus = pad, el
     s.prompts = hints(s, pad, el)
     if not deviceChanged then return end
+    if s.workshop and s.back then
+        s.back.hideKeyboardGlyph = false
+        s.back:setInputAction("MENU_BACK")
+    end
     if s.workshop and s.secondary then
         s.secondary.hideKeyboardGlyph = false
         s.secondary:setInputAction("MENU_ACTIVATE")
@@ -479,12 +520,20 @@ end
 function EnhancedNavigation.attachWorkshop(root, dialog, controls)
     for _, el in ipairs(controls) do el:setHandleFocus(true) end
     local scope = createScope(root, dialog, controls)
-    scope.workshop = true
+    scope.workshop, scope.rows = true, {}
+    root.upeWorkshopScope = scope
+    for _, el in ipairs(scope.controls) do
+        scope.rows[el] = el.upeWorkshopSlot and 3 or el.id:match("Tab$") and 1 or 2
+    end
     attachHint(scope, dialog.workshopHint)
     local update = root.update
     function root:update(dt)
         update(self, dt)
-        EnhancedNavigation.refresh(scope)
+        if active() == scope and FocusManager.currentGui == root.name and scope.tab then
+            local el = FocusManager:getFocusedElement()
+            if not scope.members[el] or not enabled(el) then FocusManager:setFocus(scope.tab) end
+            refresh(scope)
+        end
     end
     return scope
 end
@@ -495,8 +544,13 @@ function EnhancedNavigation.reset(scope)
     scope.pad = nil
 end
 
-function EnhancedNavigation.workshopPage(scope, primary, secondary)
-    scope.primary, scope.secondary = primary, secondary
+function EnhancedNavigation.workshopPage(scope, primary, secondary, back, tab)
+    scope.primary, scope.secondary, scope.back, scope.tab = primary, secondary, back, tab
+    scope.multipleTabs = false
+    for _, el in ipairs(scope.controls) do
+        if scope.rows[el] == 1 and el ~= tab and enabled(el) then scope.multipleTabs = true; break end
+    end
+    if FocusManager.currentGui == scope.root.name then FocusManager:setFocus(tab) end
     EnhancedNavigation.reset(scope)
     refresh(scope)
 end

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="105">
     <author>Lemmiwinkzzzz</author>
-    <version>0.6.3.1</version>
+    <version>0.6.3.2</version>
     <!-- Silo reads the following GitHub URL for update checks.
          https://github.com/Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI -->
     <title>
@@ -22,6 +22,10 @@
         <text name="upeui_erase"><en>Erase</en></text>
         <text name="upeui_apply"><en>Apply</en></text>
         <text name="upeui_workshop"><en>Vehicle Workshop</en></text>
+        <text name="upeui_dealerWorkshop"><en>Workshop</en></text>
+        <text name="upeui_workshopTires"><en>Tires</en></text>
+        <text name="upeui_workshopReport"><en>Maintenance report</en></text>
+        <text name="upeui_workshopInspect"><en>Inspect</en></text>
         <text name="upeui_workshopRepair"><en>Repair</en></text>
         <text name="upeui_workshopInspection"><en>Inspection</en></text>
         <text name="upeui_workshopQuote"><en>The mechanic will inspect your vehicle for %s. The report covers engine, hydraulic, and electrical reliability.</en></text>

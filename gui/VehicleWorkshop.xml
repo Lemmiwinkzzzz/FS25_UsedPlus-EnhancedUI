@@ -6,14 +6,14 @@
         <Bitmap id="workshopSurface" profile="upeWorkshopSurface" size="820px 738px"/>
         <Text id="heading" profile="upeWorkshopHeading" position="14px -5px" size="792px 38px" text="$l10n_upeui_workshop"/>
         <Button id="repairTab" profile="upeWorkshopTab" position="14px -46px" onClick="selectRepair" text="$l10n_upeui_workshopRepair"/>
-        <Button id="tiresTab" profile="upeWorkshopTab" position="280px -46px" onClick="selectTires" text="$l10n_usedplus_button_tires"/>
+        <Button id="tiresTab" profile="upeWorkshopTab" position="280px -46px" onClick="selectTires" text="$l10n_upeui_workshopTires"/>
         <Button id="inspectionTab" profile="upeWorkshopTab" position="546px -46px" onClick="selectInspection" text="$l10n_upeui_workshopInspection"/>
         <GuiElement id="repairBody" profile="upeWorkshopBody" onCreate="mountFragment"/>
         <GuiElement id="tiresBody" profile="upeWorkshopBody" onCreate="mountFragment"/>
         <GuiElement id="inspectionBody" profile="upeWorkshopBody" onCreate="mountFragment"/>
         <GuiElement id="inspectionGate" profile="upeWorkshopBody">
             <Bitmap profile="upeWorkshopSurface" imageColor="0.092 0.094 0.147 1" position="14px -58px" size="792px 132px"/>
-            <Text profile="upeWorkshopHeading" text="$l10n_usedplus_mrp_title" position="28px -66px" size="764px 34px" textSize="21px"/>
+            <Text profile="upeWorkshopHeading" text="$l10n_upeui_workshopReport" position="28px -66px" size="764px 34px" textSize="21px"/>
             <Text id="inspectionQuote" profile="upeWorkshopText" position="28px -106px" size="764px 60px" textSize="16px" textWrap="true"/>
         </GuiElement>
         <Bitmap id="workshopFooter" profile="upeWorkshopSurface" position="0px -666px" size="820px 72px" imageColor="0.013 0.017 0.014 1"/>
@@ -22,8 +22,8 @@
         <GuiElement id="tiresActions" profile="upeWorkshopActions" onCreate="mountFragment"/>
         <GuiElement id="inspectionActions" profile="upeWorkshopActions" onCreate="mountFragment"/>
         <GuiElement id="gateActions" profile="upeWorkshopActions">
-            <Button id="requestInspection" profile="buttonOK" anchors="0 0 1 1" pivot="0 1" position="354px 0px" size="256px 38px" textAutoWidth="false" handleFocus="true" text="$l10n_usedplus_button_inspect" onClick="inspect"/>
-            <Button id="gateBack" profile="buttonBack" anchors="0 0 1 1" pivot="0 1" position="622px 0px" size="166px 38px" textAutoWidth="false" handleFocus="true" text="$l10n_button_back" onClick="leave"/>
+            <Button id="requestInspection" profile="buttonOK" anchors="0 0 1 1" pivot="0 1" position="228px 0px" size="326px 38px" textAutoWidth="false" fitToContent="false" textAutoHeight="false" textLayoutMode="overflow" textMaxNumLines="1" handleFocus="true" text="$l10n_upeui_workshopInspect" onClick="inspect"/>
+            <Button id="gateBack" profile="buttonBack" anchors="0 0 1 1" pivot="0 1" position="566px 0px" size="222px 38px" textAutoWidth="false" fitToContent="false" textAutoHeight="false" textLayoutMode="overflow" textMaxNumLines="1" hideKeyboardGlyph="false" handleFocus="true" text="$l10n_button_back" onClick="leave"/>
         </GuiElement>
     </GuiElement>
     <GUIProfiles>

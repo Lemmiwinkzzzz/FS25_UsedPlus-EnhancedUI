@@ -7,6 +7,8 @@ local function widget()
         setSelected = function(self, value) self.selected = value end,
         setVisible = function(self, value) self.visible = value end,
         setText = function(self, value) self.text = value end,
+        getText = function(self) return self.text end,
+        getIsDisabled = function(self) return self.disabled end,
         getIsActive = function(self) return self.visible ~= false and not self.disabled end
     }
 end
@@ -27,7 +29,7 @@ local env = {
     DialogLoader = {show = function() return "original" end},
     MaintenanceReportDialog = {show = noop}, RepairDialog = {}, TiresDialog = {},
     UsedPlusMaintenance = {INSPECTION_FEE = 500},
-    WorkshopScreenExtension = {onInspectClick = function() requests = requests + 1 end}
+    WorkshopScreenExtension = {tryCreateInspectButton = noop, onInspectClick = function() requests = requests + 1 end}
 }
 FS25_UsedPlus = env
 dofile("scripts/VehicleWorkshop.lua")
@@ -59,6 +61,29 @@ g_gui = {
 }
 
 listener:loadMap()
+local tires, inspect = dealer.usedPlusTiresButton, dealer.usedPlusInspectButton
+tires.text, tires.onClickCallback = "Tires", noop
+inspect.inputActionName = "MENU_EXTRA_1"
+for i=1,2 do env.WorkshopScreenExtension:tryCreateInspectButton(dealer) end
+assert(tires.text == "upeui_dealerWorkshop" and inspect.visible == false and inspect.inputActionName == nil)
+tires.onClickCallback()
+assert(host.page == "repair" and host.forms.repair.mode == "repair")
+host:changeTab(1)
+assert(host.page == "tires")
+host:changeTab(1)
+assert(host.page == "inspection" and host.inspectionGate.visible and requests == 0 and reports == 0)
+host:leave()
+dealer.repairButton.disabled = true
+tires.onClickCallback()
+assert(host.page == "tires")
+host:changeTab(-1)
+assert(host.page == "inspection" and requests == 0)
+host:leave()
+vehicle.spec_wheels.wheels = {}
+tires.onClickCallback()
+assert(host.page == "inspection" and host.tiresTab.disabled and requests == 0)
+host:leave()
+vehicle.spec_wheels.wheels, dealer.repairButton.disabled = {1,2},false
 env.WorkshopScreenExtension:onInspectClick(dealer)
 assert(host.inspectionGate.visible and requests == 0 and reports == 0)
 host:selectRepair()
@@ -89,4 +114,5 @@ assert(env.DialogLoader.show("RepairFinanceDialog", "setData", vehicle) == "orig
 vehicle.ownerFarmId = 2
 assert(env.DialogLoader.show("RepairDialog", "setVehicle", vehicle, 1, "repair") == "original")
 listener:deleteMap()
+assert(tires.text == "Tires" and tires.onClickCallback == noop and inspect.visible and inspect.inputActionName == "MENU_EXTRA_1")
 print("Passed workshop entry, gated inspection, mode, quote and read-only fleet checks.")
