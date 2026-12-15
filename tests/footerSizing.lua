@@ -72,7 +72,7 @@ for _,screen in ipairs({{1280,800},{1920,1080},{3440,1440},{3840,2160}}) do
             mode,count=device,0
             root:update(16)
             hint:draw()
-            assert(count==8,"missing prompt")
+            assert(count==(device==1 and 6 or 8),"missing prompt")
             local l,b,r,t=panel:getBorders()
             local x,y,z,v=bar:getBorders()
             local _,bottom,right,top=hint:getBorders()

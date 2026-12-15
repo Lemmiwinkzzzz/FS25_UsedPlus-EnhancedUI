@@ -65,19 +65,26 @@ press("MENU_AXIS_LEFT_RIGHT",.20,true)
 assert(focus==field)
 tap("MENU_AXIS_LEFT_RIGHT",.9,true)
 assert(focus==term and term.state==1)
+tap("MENU_AXIS_UP_DOWN",-1,false)
+assert(focus==term and term.state==1)
 tap("MENU_AXIS_LEFT_RIGHT",1,false)
 assert(focus==term and term.state==2)
 tap("MENU_AXIS_LEFT_RIGHT",-1,true)
 assert(focus==field)
-tap("MENU_AXIS_UP_DOWN",1,true)
-assert(focus==field)
 tap("MENU_AXIS_UP_DOWN",1,false)
-assert(focus==row)
+assert(focus==field)
+press("MENU_AXIS_LEFT_RIGHT",.15,true)
+assert(not g_gui.frameInputHandled)
+g_gui:onMenuInput("MENU_AXIS_UP_DOWN",1,nil,true)
+assert(focus==row and loan.eligibleAssets[1].selected)
+g_gui:onReleaseMovement("MENU_AXIS_UP_DOWN")
 tap("MENU_AXIS_LEFT_RIGHT",-1,false)
 assert(not loan.eligibleAssets[1].selected)
 tap("MENU_AXIS_LEFT_RIGHT",1,false)
 assert(loan.eligibleAssets[1].selected)
 tap("MENU_AXIS_UP_DOWN",-1,false)
+assert(focus==row and loan.eligibleAssets[1].selected)
+tap("MENU_AXIS_UP_DOWN",-1,true)
 assert(focus==field)
 local opened
 local originalAmount=EnhancedForms.openAmount
@@ -123,7 +130,43 @@ assert(forwarded==before+2)
 inputMode=0;focus=field;field.forcePressed=true
 tap("MENU_AXIS_LEFT_RIGHT",-1,false)
 assert(focus==field and term.state==2)
-print("Passed amount entry, collateral, stick/D-pad separation, modal isolation and lease eligibility.")
+-- The dashboard uses currentPage inside the shared FS25 menu.
+local dashboard={}
+local menu={target={currentPage=dashboard}}
+local cells={el("topLeft","Button",.1,.8),el("topRight","Button",.4,.8),
+    el("bottomRight","Button",.4,.3),el("bottomLeft","Button",.1,.3)}
+EnhancedNavigation.attach(root,dashboard,{buttons=cells},dashboard)
+inputMode,focus,g_gui.currentListener,g_gui.currentGui=1,cells[1],menu,menu
+for i,dir in ipairs({1,-1,-1,1}) do
+    local axis=i%2==1 and "MENU_AXIS_LEFT_RIGHT" or "MENU_AXIS_UP_DOWN"
+    tap(axis,dir,false)
+    assert(focus==cells[i])
+    tap(axis,dir,true)
+    assert(focus==cells[i%4+1] and not focus.hits)
+end
+menu.target.currentPage={}
+local count=forwarded
+tap("MENU_AXIS_UP_DOWN",-1,true)
+assert(forwarded==count+1 and focus==cells[1])
+g_gui.currentGui=nil
+
+-- The inspection quotes are individual actions. Browsing cannot order one.
+local offer={name="UsedVehiclePreviewDialog",getDescendantById=function()end}
+local quick=el("tierQuickButton","Button",.1,.5)
+local standard=el("tierStandardButton","Button",.4,.5)
+local scope=EnhancedNavigation.attach(offer,{}, {buttons={quick,standard}})
+g_gui.currentListener,focus,inputMode=offer,quick,1
+EnhancedNavigation.refresh(scope)
+assert(#scope.prompts==2 and scope.prompts[1].key=="LS" and scope.prompts[1].label=="Move focus")
+tap("MENU_AXIS_LEFT_RIGHT",1,false)
+assert(focus==quick)
+tap("MENU_AXIS_LEFT_RIGHT",1,true)
+assert(focus==standard)
+inputMode=0
+tap("MENU_AXIS_LEFT_RIGHT",-1,false)
+assert(focus==quick and not quick.hits and not standard.hits)
+g_gui.currentListener=root
+print("Passed amount entry, collateral, stick/D-pad separation, offer browsing, modal isolation and lease eligibility.")
 
 -- Exercise the actual keypad controller and the same cached view on its second open.
 local padView, padRoot, hint

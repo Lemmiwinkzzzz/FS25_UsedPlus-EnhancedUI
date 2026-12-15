@@ -1,6 +1,7 @@
 -- Keep GIANTS' device bindings and focus manager. Its menu axis callback also tells
 -- us whether the physical binding was analog, before it merges stick and D-pad input.
 EnhancedNavigation = {}
+local AXIS_DEAD_ZONE = 0.45
 local screens = setmetatable({}, {__mode = "k"})
 
 local function active()
@@ -83,16 +84,20 @@ local function cycle(el, sign)
     end
 end
 
-local function adjust(s, el, direction)
+local function adjust(s, el, direction, pad)
+    -- The keyboard also uses the arrow keys to browse buttons. On a
+    -- controller only the stick may leave the current field.
+    if not pad and (s.workshop and s.rows[el] ~= 2 or
+        s.offer and el and (el.id or ""):match("^tier%a+Button$")) then
+        move(s, direction, 0)
+        return
+    end
+    if not s.members[el] or not enabled(el) then return end
     if s.workshop then
-        if not enabled(el) or not s.dialog:stepSelection(el, direction) then move(s, direction, 0) end
+        if s.rows[el] == 2 then s.dialog:stepSelection(el, direction) end
         return
     end
-    if s.offer and el and (el.id or ""):match("^tier%a+Button$") then
-        move(s, direction, 0) -- browsing an inspection quote must never order it
-        return
-    end
-    local row = tonumber(((el and el.id) or ""):match("^assetBtn(%d+)$"))
+    local row = tonumber((el.id or ""):match("^assetBtn(%d+)$"))
     if row and s.dialog.eligibleAssets then
         local asset = s.dialog.eligibleAssets[(s.dialog.pageOffset or 0)+row]
         if asset and asset.selected ~= (direction > 0) then s.dialog:toggleAsset(row) end
@@ -123,7 +128,7 @@ local function process(s, action, value, analog)
         if not pad and el and (el == s.dialog.upeLoanAmount or el.upeNumberField) and el.forcePressed and horizontal then
             return true -- raw TextInput key events own the caret
         end
-        if math.abs(value) < 0.45 then s.held[action] = nil; return true end
+        if math.abs(value) < AXIS_DEAD_ZONE then s.held[action] = nil; return true end
         local dir = value > 0 and 1 or -1
         local now = g_time or (g_currentMission and g_currentMission.time) or 0
         local held = s.held[action]
@@ -131,11 +136,13 @@ local function process(s, action, value, analog)
         if held and (held.pad ~= pad or held.analog ~= analog) then held = nil end
         if held and held.dir == dir and now < held.nextTime then return true end
         s.held[action] = {dir = dir, pad = pad, analog = analog, nextTime = now + (held and 160 or 360)}
-        if s.keypad then
+        if s.keypad or (pad and analog) then
             move(s, horizontal and dir or 0, vertical and dir or 0)
         elseif horizontal then
-            if pad and analog then move(s, dir, 0) else adjust(s, el, dir) end
-        elseif not (pad and analog) then move(s, 0, dir) end
+            adjust(s, el, dir, pad)
+        elseif not pad then
+            move(s, 0, dir)
+        end
         return true
     end
     if value == 0 then return false end
@@ -234,18 +241,18 @@ local function hints(s, pad, el)
         add("Previous", "Previous vehicle", "MENU_PAGE_PREV")
         add("Next", "Next vehicle", "MENU_PAGE_NEXT")
     end
-    add(pad and "LS" or "Tab / Shift+Tab", pad and "Move across" or "Focus")
-    if not s.footerOnly then
-        add(pad and "D-pad" or "Up/Down", pad and "Move up/down" or "Move")
-    end
+    add(pad and "LS" or "Tab / Shift+Tab", pad and "Move focus" or "Focus")
+    if not pad and not s.footerOnly then add("Up/Down", "Move") end
     local id = el and el.id or ""
     local selectLabel = "Select"
     if el and (el.typeName or ""):lower() == "multitextoption" then
         add(pad and "D-pad L/R" or "Left/Right", "Change value")
-    elseif s.workshop then
-        add(pad and "D-pad L/R" or "Left/Right", s.rows[el] == 2 and "Change choice" or "Move")
-    elseif s.offer and id:match("^tier%a+Button$") then
-        add(pad and "D-pad L/R" or "Left/Right", "Browse")
+    elseif s.workshop and s.rows[el] == 2 then
+        add(pad and "D-pad L/R" or "Left/Right", "Change choice")
+    elseif not pad and s.workshop then
+        add("Left/Right", "Move")
+    elseif not pad and s.offer and id:match("^tier%a+Button$") then
+        add("Left/Right", "Browse")
     elseif el and (el == s.dialog.upeLoanAmount or el.upeNumberField) then
         if not pad then
             add("Left/Right", "Caret")
@@ -585,9 +592,16 @@ if Gui and Gui.onMenuInput and not g_dedicatedServer then
     local menuInput, release = Gui.onMenuInput, Gui.onReleaseMovement
     function Gui:onMenuInput(action, value, state, analog, ...)
         local s = active()
-        -- Ignore stick drift without consuming the D-pad's input for this frame.
-        if s and s.keypad and analog and isPad() and
-            (action == InputAction.MENU_AXIS_LEFT_RIGHT or action == InputAction.MENU_AXIS_UP_DOWN) then return end
+        if s and analog and (action == InputAction.MENU_AXIS_LEFT_RIGHT or
+            action == InputAction.MENU_AXIS_UP_DOWN) and isPad() then
+            -- The keypad uses the D-pad exclusively. Ignore stick input here
+            -- without consuming a digit or a D-pad press in the same frame.
+            if s.keypad then return end
+            if math.abs(value) < AXIS_DEAD_ZONE then
+                if s.held[action] and s.held[action].analog then s.held[action] = nil end
+                return
+            end
+        end
         if s and self.isInputListening and not self.frameInputHandled
             and (self.frameInputTarget == nil or self.frameInputTarget == self.currentListener)
             and process(s, action, value, analog) then

@@ -42,13 +42,20 @@ end
 EnhancedNavigation.workshopPage(s,pay,finance,cancel,repair)
 assert(focus==repair and pay.action=="MENU_CANCEL" and finance.action=="MENU_ACTIVATE")
 assert(cancel.action=="MENU_BACK" and not cancel.hideKeyboardGlyph)
-input("LR");assert(focus==tires)
-input("UD",-1);assert(focus==b)
+input("LR");input("UD",-1);assert(focus==repair)
+assert(#s.prompts==4 and s.prompts[3].key=="LS")
+input("LR",1,true);assert(focus==tires)
+input("UD",-1,true);assert(focus==b and not b.clicks)
+assert(#s.prompts==5 and s.prompts[4].key=="D-pad L/R")
 input("LR",1,true);assert(focus==c and not c.clicks)
 input("LR",-1,true);input("LR");assert(focus==c and c.clicks==1 and not pay.clicks)
-input("UD",-1);assert(focus==cancel)
+input("UD",-1);assert(focus==c)
+input("UD",-1,true);assert(focus==cancel)
 finance.disabled=true
-input("LR",-1);assert(focus==pay)
+input("LR",-1);assert(focus==cancel)
+input("LR",-1,true);assert(focus==pay)
+input("UD",1,true);assert(focus==a and not a.clicks)
+input("UD",-1,true);assert(focus==pay)
 input("X");assert(not finance.clicks)
 input("Y");assert(pay.clicks==1)
 input("RB");assert(dialog.direction==1)
@@ -94,7 +101,8 @@ for _,screen in ipairs({{1280,800},{1920,1080},{3440,1440},{3840,2160}}) do
         for _,device in ipairs({1,0}) do
             mode=device
             root:update(16)
-            assert(#s.prompts==6 and s.prompts[5].label=="Change choice")
+            local expected=device==1 and 5 or 6
+            assert(#s.prompts==expected and s.prompts[expected-1].label=="Change choice")
             for _,height in ipairs({738,810}) do
                 local layout={root=root,height=height,hint={width=788,height=23}}
                 local factor=math.min(ui*1.35*screen[2]/1080,.96*screen[2]/height)

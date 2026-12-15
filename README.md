@@ -8,7 +8,7 @@ The **UsedPlus Team** created the original mod and its financing, used-equipment
 
 - **Dealer workshop.** Tire service, vehicle repair and mechanic inspection share one window. Select a vehicle and switch between the three tabs.
 - **Finance and marketplace.** The dashboard uses the space beside the menu tabs. Loans, credit reports and vehicle offers use a common layout, with actions at the bottom of each window.
-- **Controller navigation.** Use the left stick to move between fields and the D-pad to move vertically or change a value. Each window shows its own shortcuts.
+- **Controller navigation.** Move the left stick in any direction to navigate between controls. Press left or right on the D-pad to change a field value. On the numeric keypad, use the D-pad to select a key. Each window shows its own shortcuts.
 - **Oil service tank.** The fluid purchase window groups tank contents and refill options together. You can select a player-placed tank in Construction to sell it.
 - **Multiplayer.** Fixes several known bugs affecting vehicle purchases and how farmland ownership updates for other players.
 
