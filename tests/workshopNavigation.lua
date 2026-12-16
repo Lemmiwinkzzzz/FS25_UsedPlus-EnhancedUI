@@ -22,16 +22,17 @@ local function button(id,x,footer)
         setInputAction=function(self,action) self.action=action end,
         onFocusActivate=function(self) self.clicks=(self.clicks or 0)+1 end}
 end
-local repair, tires, inspect = button("repairTab",0),button("tiresTab",.35),button("inspectionTab",.7)
-local a,b,c = button("a",.24),button("b",.4),button("c",.56)
-local pay, finance, cancel = button("pay",0,true),button("finance",.38,true),button("cancel",.71,true)
-local other = button("hidden",0)
-other.hidden=true
-local dialog = {leave=function(self)self.left=true end, changeTab=function(self,d)self.direction=d end}
+local a,b,c = button("repair1",.1),button("repair2",.29),button("repair3",.46)
+local paint,tires,inspect=button("repaint2",.29),button("tires2",.29),button("inspection1",.7)
+local pay, finance, cancel = button("pay",.46,true),button("finance",.72,true),button("cancel",.9,true)
+for _,el in ipairs({a,b,c,paint,tires}) do el.upeChoice=true end
+a.upeRow,b.upeRow,c.upeRow,paint.upeRow,tires.upeRow,inspect.upeRow=1,1,1,2,3,2
+pay.upeRow,finance.upeRow,cancel.upeRow=4,4,4
+local dialog={syncActions=noop,wsPay=pay,wsFinance=finance,wsBack=cancel,inspection1=inspect,leave=function(self) self.left=true end}
 function dialog:stepSelection(el,dir)
-    if el==b and dir==1 then FocusManager:setFocus(c);c:onFocusActivate();return true end
+    if el==b and dir==1 then FocusManager:setFocus(c) end
 end
-local s=EnhancedNavigation.attachWorkshop(root,dialog,{repair,tires,inspect,other,a,b,c,pay,finance,cancel})
+local s=EnhancedNavigation.attachWorkshop(root,dialog,{a,b,c,paint,tires,inspect,pay,finance,cancel})
 local function input(key,value,analog)
     g_gui.frameInputHandled=false
     g_gui:onMenuInput(key,value or 1,nil,analog or false)
@@ -39,43 +40,40 @@ local function input(key,value,analog)
     g_gui:onReleaseMovement(key)
     root:update(16)
 end
-EnhancedNavigation.workshopPage(s,pay,finance,cancel,repair)
-assert(focus==repair and pay.action=="MENU_CANCEL" and finance.action=="MENU_ACTIVATE")
+EnhancedNavigation.openWorkshop(s,b)
+assert(focus==b and pay.action=="MENU_CANCEL" and finance.action=="MENU_ACTIVATE")
 assert(cancel.action=="MENU_BACK" and not cancel.hideKeyboardGlyph)
-input("LR");input("UD",-1);assert(focus==repair)
-assert(#s.prompts==4 and s.prompts[3].key=="LS")
-input("LR",1,true);assert(focus==tires)
-input("UD",-1,true);assert(focus==b and not b.clicks)
-assert(#s.prompts==5 and s.prompts[4].key=="D-pad L/R")
-input("LR",1,true);assert(focus==c and not c.clicks)
-input("LR",-1,true);input("LR");assert(focus==c and c.clicks==1 and not pay.clicks)
-input("UD",-1);assert(focus==c)
-input("UD",-1,true);assert(focus==cancel)
-finance.disabled=true
-input("LR",-1);assert(focus==cancel)
-input("LR",-1,true);assert(focus==pay)
-input("UD",1,true);assert(focus==a and not a.clicks)
+input("UD",-1);assert(focus==b and #s.prompts==3 and s.prompts[2].key=="D-pad L/R")
+input("LR",1,true);assert(focus==inspect and #s.prompts==2 and not inspect.clicks)
+input("LR",-1,true);assert(focus==b and not b.clicks)
+input("LR");assert(focus==c and not c.clicks and not pay.clicks)
+input("UD",-1,true);assert(focus==paint and not paint.clicks)
+input("UD",-1,true);assert(focus==tires and not tires.clicks)
 input("UD",-1,true);assert(focus==pay)
+finance.disabled=true
+input("LR");assert(focus==pay)
+input("LR",1,true);assert(focus==cancel)
+input("LR",-1,true);assert(focus==pay)
 input("X");assert(not finance.clicks)
 input("Y");assert(pay.clicks==1)
-input("RB");assert(dialog.direction==1)
-input("LB");assert(dialog.direction==-1)
 mode=0
 root:update(16)
 assert(pay.action=="MENU_ACCEPT" and cancel.action=="MENU_BACK")
-input("UD");assert(focus==a)
-input("A");assert(a.clicks==1 and pay.clicks==1)
+input("UD");assert(focus==tires)
+input("A");assert(tires.clicks==1 and pay.clicks==1)
 ctrl=true
 input("A");assert(pay.clicks==2)
 ctrl=false
 finance.disabled=false
 input("X");assert(finance.clicks==1)
-a.hidden,b.hidden,c.hidden=true,true,true
-root:update(16);assert(focus==repair)
+inspect.hidden=true
+tires.hidden=true
+root:update(16);assert(focus==b)
+input("UD",-1);assert(focus==paint)
 input("UD",-1);assert(focus==pay)
 g_gui:keyEvent(0,Input.KEY_tab,0,true);assert(focus==finance)
 input("B");assert(dialog.left)
-print("Workshop focus rows, shortcuts, disabled actions, keyboard and controller passed.")
+print("Workshop navigation, shortcuts, keyboard and disabled actions passed.")
 
 -- Measure the two-row footer with estimated font metrics and the longer
 -- preset legend. All shortcut labels must stay above the action buttons.
@@ -101,17 +99,18 @@ for _,screen in ipairs({{1280,800},{1920,1080},{3440,1440},{3840,2160}}) do
         for _,device in ipairs({1,0}) do
             mode=device
             root:update(16)
-            local expected=device==1 and 5 or 6
+            local expected=device==1 and 3 or 4
             assert(#s.prompts==expected and s.prompts[expected-1].label=="Change choice")
-            for _,height in ipairs({738,810}) do
-                local layout={root=root,height=height,hint={width=788,height=23}}
+            do
+                local height=774
+                local layout={root=root,height=height,hint={width=708,height=43}}
                 local factor=math.min(ui*1.35*screen[2]/1080,.96*screen[2]/height)
                 local scale,extra=EnhancedNavigation.fitFooter(layout,factor,.96)
-                slotWidth,slotHeight=788*scale*g_pixelSizeX,23*scale*g_pixelSizeY+extra
+                slotWidth,slotHeight=708*scale*g_pixelSizeX,43*scale*g_pixelSizeY+extra
                 assert(height*scale*g_pixelSizeY+extra<=.960001)
                 EnhancedNavigation.drawHints(s,0,0,slotWidth,slotHeight)
             end
         end
     end
 end
-print("Workshop shortcut bounds passed with both form heights and four display sizes.")
+print("Workshop shortcut bounds passed at four display sizes.")

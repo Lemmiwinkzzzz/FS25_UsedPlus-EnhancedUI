@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="105">
     <author>Lemmiwinkzzzz</author>
-    <version>0.6.3.3</version>
+    <version>0.6.3.4</version>
     <!-- Silo reads the following GitHub URL for update checks.
          https://github.com/Lemmiwinkzzzz/FS25_UsedPlus-EnhancedUI -->
     <title>
@@ -21,15 +21,98 @@
         <text name="upeui_amountRange"><en>Enter a whole amount between %s and %s to submit this loan.</en></text>
         <text name="upeui_erase"><en>Erase</en></text>
         <text name="upeui_apply"><en>Apply</en></text>
-        <text name="upeui_workshop"><en>Vehicle Workshop</en></text>
         <text name="upeui_dealerWorkshop"><en>Workshop</en></text>
-        <text name="upeui_workshopTires"><en>Tires</en></text>
-        <text name="upeui_workshopReport"><en>Maintenance report</en></text>
-        <text name="upeui_workshopInspect"><en>Inspect</en></text>
-        <text name="upeui_workshopRepair"><en>Repair</en></text>
-        <text name="upeui_workshopInspection"><en>Inspection</en></text>
-        <text name="upeui_workshopQuote"><en>The mechanic will inspect your vehicle for %s. The report covers engine, hydraulic, and electrical reliability.</en></text>
-        <text name="upeui_workshopCached"><en>Vehicle condition unchanged since the last inspection. View the previous report at no charge.</en></text>
+        <text name="upeui_workshop_wsTitle"><en>Vehicle workshop</en></text>
+        <text name="upeui_workshop_meterLabel1"><en>Condition</en></text>
+        <text name="upeui_workshop_meterLabel2"><en>Paint</en></text>
+        <text name="upeui_workshop_meterLabel3"><en>Tires</en></text>
+        <text name="upeui_workshop_meterLabel4"><en>Engine oil</en></text>
+        <text name="upeui_workshop_meterLabel5"><en>Hydraulic fluid</en></text>
+        <text name="upeui_workshop_repairLabel"><en>Mechanical repair</en></text>
+        <text name="upeui_workshop_repaintLabel"><en>Repaint</en></text>
+        <text name="upeui_workshop_tiresLabel"><en>Replace tires</en></text>
+        <text name="upeui_workshop_inspectTitle"><en>Mechanic inspection</en></text>
+        <text name="upeui_workshop_wsDescription"><en>Check system reliability before you pay for a repair. See how much the workshop can restore.</en></text>
+        <text name="upeui_workshop_gateName1"><en>Engine</en></text>
+        <text name="upeui_workshop_gateInfo1"><en>Starting and power</en></text>
+        <text name="upeui_workshop_gateName2"><en>Hydraulics</en></text>
+        <text name="upeui_workshop_gateInfo2"><en>Steering and lift</en></text>
+        <text name="upeui_workshop_gateName3"><en>Electrical</en></text>
+        <text name="upeui_workshop_gateInfo3"><en>Implement controls</en></text>
+        <text name="upeui_workshop_guideTitle"><en>Workshop guide</en></text>
+        <text name="upeui_workshop_reportTitle"><en>Mechanic’s report</en></text>
+        <text name="upeui_workshop_col1"><en>System reliability</en></text>
+        <text name="upeui_workshop_col2"><en>Now</en></text>
+        <text name="upeui_workshop_col3"><en>After service</en></text>
+        <text name="upeui_workshop_col4"><en>Shop limit</en></text>
+        <text name="upeui_workshop_system1"><en>Engine</en></text>
+        <text name="upeui_workshop_system2"><en>Hydraulics</en></text>
+        <text name="upeui_workshop_system3"><en>Electrical</en></text>
+        <text name="upeui_workshop_historyTitle"><en>Service history</en></text>
+        <text name="upeui_workshop_wsPay"><en>Pay now</en></text>
+        <text name="upeui_workshop_wsFinance"><en>Finance</en></text>
+        <text name="upeui_workshop_wsBack"><en>Back</en></text>
+        <text name="upeui_workshop_Balance"><en>Balance  %s</en></text>
+        <text name="upeui_workshop_Age"><en>%d operating hours  ·  %d years</en></text>
+        <text name="upeui_workshop_Used"><en>Purchased used</en></text>
+        <text name="upeui_workshop_New"><en>Purchased new</en></text>
+        <text name="upeui_workshop_Damage"><en>%s damage</en></text>
+        <text name="upeui_workshop_Fuel"><en>Fuel leak %s</en></text>
+        <text name="upeui_workshop_Flat"><en>Flat tire %s</en></text>
+        <text name="upeui_workshop_FlatWarning"><en>Flat tire.</en></text>
+        <text name="upeui_workshop_Includes"><en>Includes %s</en></text>
+        <text name="upeui_workshop_Unavailable"><en>Service unavailable</en></text>
+        <text name="upeui_workshop_RepairHelp"><en>Select the share of current damage to remove.</en></text>
+        <text name="upeui_workshop_PaintHelp"><en>Restores paint only. Mechanical condition stays the same.</en></text>
+        <text name="upeui_workshop_TireHelp"><en>Fitted tires · %s. A new set restores 100%% tire condition.</en></text>
+        <text name="upeui_workshop_Worst"><en>Lowest tire condition · %s  %s</en></text>
+        <text name="upeui_workshop_Retread"><en>Retread</en></text>
+        <text name="upeui_workshop_Normal"><en>Normal</en></text>
+        <text name="upeui_workshop_Quality"><en>Quality</en></text>
+        <text name="upeui_workshop_TireSpec"><en>%s traction · %g× failure risk</en></text>
+        <text name="upeui_workshop_History"><en>Breakdowns  %d      Shop repairs  %d      Inspected at purchase  %s</en></text>
+        <text name="upeui_workshop_Yes"><en>Yes</en></text>
+        <text name="upeui_workshop_No"><en>No</en></text>
+        <text name="upeui_workshop_Engine"><en>Engine</en></text>
+        <text name="upeui_workshop_Hydraulic"><en>Hydraulics</en></text>
+        <text name="upeui_workshop_Electrical"><en>Electrical</en></text>
+        <text name="upeui_workshop_Stable"><en>Systems</en></text>
+        <text name="upeui_workshop_EngineHint"><en>Low reliability can cause engine stalls.</en></text>
+        <text name="upeui_workshop_HydraulicHint"><en>Low reliability can cause steering to pull to one side.</en></text>
+        <text name="upeui_workshop_ElectricalHint"><en>Low reliability can interrupt implement controls.</en></text>
+        <text name="upeui_workshop_StableHint"><en>No system has a low reliability rating.</en></text>
+        <text name="upeui_workshop_Estimate"><en>Estimate · %s</en></text>
+        <text name="upeui_workshop_Current"><en>Current system reliability</en></text>
+        <text name="upeui_workshop_Overall"><en>Overall  %s · %s</en></text>
+        <text name="upeui_workshop_Resale"><en>Resale impact  %s</en></text>
+        <text name="upeui_workshop_Effect"><en>Repair effect</en></text>
+        <text name="upeui_workshop_Bonus"><en>Each repair adds up to %g points per system. A larger repair removes more vehicle damage.</en></text>
+        <text name="upeui_workshop_NoEstimate"><en>Repair estimate unavailable for this vehicle.</en></text>
+        <text name="upeui_workshop_Unchanged"><en>This service does not change system reliability.</en></text>
+        <text name="upeui_workshop_Restoration"><en>Restoration</en></text>
+        <text name="upeui_workshop_Ceiling"><en>Vehicle limit %s → %s. A Service Truck can raise this limit.</en></text>
+        <text name="upeui_workshop_NoLimit"><en>Component limits unavailable.</en></text>
+        <text name="upeui_workshop_EngineReliability"><en>Engine reliability</en></text>
+        <text name="upeui_workshop_HydraulicReliability"><en>Hydraulic reliability</en></text>
+        <text name="upeui_workshop_ElectricalReliability"><en>Electrical reliability</en></text>
+        <text name="upeui_workshop_None"><en>No service selected</en></text>
+        <text name="upeui_workshop_Report"><en>Report</en></text>
+        <text name="upeui_workshop_Status"><en>Mechanical status and history</en></text>
+        <text name="upeui_workshop_Funds"><en>Insufficient funds</en></text>
+        <text name="upeui_workshop_Total"><en>Total cost</en></text>
+        <text name="upeui_workshop_Selected"><en>Selected service</en></text>
+        <text name="upeui_workshop_Credit"><en>Credit %d · Finance requires %d</en></text>
+        <text name="upeui_workshop_View"><en>View report</en></text>
+        <text name="upeui_workshop_Inspect"><en>Inspect</en></text>
+        <text name="upeui_workshop_Free"><en>View previous report · Free</en></text>
+        <text name="upeui_workshop_SelectInspect"><en>Select inspection   %s</en></text>
+        <text name="upeui_workshop_Cache"><en>The previous inspection is still valid. You can view the report at no charge.</en></text>
+        <text name="upeui_workshop_Fee"><en>The fee covers the inspection only. Select and pay for repairs separately.</en></text>
+        <text name="upeui_workshop_Guide"><en>A 50% repair removes half of the current damage. It does not restore half of the system reliability.</en></text>
+        <text name="upeui_workshop_BuyTires"><en>Buy tires</en></text>
+        <text name="upeui_workshop_RepairPreview"><en>Remove %d%% of the damage. Vehicle condition  %s</en></text>
+        <text name="upeui_workshop_PaintPreview"><en>Restore %d%% of the worn paint. Paint condition  %s</en></text>
+        <text name="upeui_workshop_TirePreview"><en>Retreads use recycled casings. Compare traction and failure risk before you buy.</en></text>
     </l10n>
     <iconFilename>icon.dds</iconFilename>
     <multiplayer supported="true"/>

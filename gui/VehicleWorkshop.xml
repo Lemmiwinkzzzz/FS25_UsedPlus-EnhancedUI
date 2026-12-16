@@ -2,59 +2,180 @@
 <GUI onOpen="onOpen" onClose="onClose">
     <GuiElement profile="newLayer"/>
     <Bitmap profile="dialogFullscreenBg"/>
-    <GuiElement id="dialogElement" profile="emptyPanel" anchors="0.5 0.5 0.5 0.5" pivot="0.5 0.5" hasFrame="false" size="820px 738px">
-        <Bitmap id="workshopSurface" profile="upeWorkshopSurface" size="820px 738px"/>
-        <Text id="heading" profile="upeWorkshopHeading" position="14px -5px" size="792px 38px" text="$l10n_upeui_workshop"/>
-        <Button id="repairTab" profile="upeWorkshopTab" position="14px -46px" onClick="selectRepair" text="$l10n_upeui_workshopRepair"/>
-        <Button id="tiresTab" profile="upeWorkshopTab" position="280px -46px" onClick="selectTires" text="$l10n_upeui_workshopTires"/>
-        <Button id="inspectionTab" profile="upeWorkshopTab" position="546px -46px" onClick="selectInspection" text="$l10n_upeui_workshopInspection"/>
-        <GuiElement id="repairBody" profile="upeWorkshopBody" onCreate="mountFragment"/>
-        <GuiElement id="tiresBody" profile="upeWorkshopBody" onCreate="mountFragment"/>
-        <GuiElement id="inspectionBody" profile="upeWorkshopBody" onCreate="mountFragment"/>
-        <GuiElement id="inspectionGate" profile="upeWorkshopBody">
-            <Bitmap profile="upeWorkshopSurface" imageColor="0.092 0.094 0.147 1" position="14px -58px" size="792px 132px"/>
-            <Text profile="upeWorkshopHeading" text="$l10n_upeui_workshopReport" position="28px -66px" size="764px 34px" textSize="21px"/>
-            <Text id="inspectionQuote" profile="upeWorkshopText" position="28px -106px" size="764px 60px" textSize="16px" textWrap="true"/>
+    <GuiElement id="dialogElement" profile="emptyPanel" anchors="0.5 0.5 0.5 0.5" pivot="0.5 0.5" hasFrame="false" size="1360px 774px">
+        <Bitmap id="workshopSurface" profile="upeWorkshopSurface" position="0px 0px" size="1360px 774px" imageColor="0.020 0.025 0.021 1"/>
+        <Text id="wsTitle" profile="upeWorkshopText" position="340px -3px" size="680px 48px" textSize="28px" textMaxWidth="680px" textAlignment="center" text="$l10n_upeui_workshop_wsTitle" textBold="true"/>
+        <Text id="wsBalance" profile="upeWorkshopText" position="1040px -7px" size="300px 40px" textSize="18px" textMaxWidth="300px" textAlignment="right" textBold="true" textColor="0.7 1 0.05 1"/>
+        <Bitmap profile="upeWorkshopSurface" position="16px -54px" size="1328px 116px" imageColor="0.092 0.094 0.147 1"/>
+        <Bitmap id="wsVehicle" profile="upeWorkshopSurface" position="24px -59px" size="106px 106px" imageColor="1 1 1 1"/>
+        <Text id="wsName" profile="upeWorkshopText" position="141px -64px" size="306px 32px" textSize="23px" textMaxWidth="306px" textAlignment="left" textBold="true"/>
+        <Text id="wsDetails" profile="upeWorkshopText" position="141px -98px" size="306px 27px" textSize="16px" textMaxWidth="306px" textAlignment="left"/>
+        <Text id="wsOrigin" profile="upeWorkshopText" position="141px -126px" size="306px 28px" textSize="16px" textMaxWidth="306px" textAlignment="left" textColor="0.55 0.85 1 1"/>
+        <Text id="meterLabel1" profile="upeWorkshopText" position="473px -73px" size="155px 23px" textSize="16px" textMaxWidth="155px" textAlignment="left" text="$l10n_upeui_workshop_meterLabel1"/>
+        <Text id="meterValue1" profile="upeWorkshopText" position="473px -97px" size="155px 31px" textSize="22px" textMaxWidth="155px" textAlignment="left" textBold="true"/>
+        <Bitmap id="meter1" profile="upeWorkshopSurface" position="473px -138px" size="145px 7px" imageColor="0.029 0.035 0.06 1"/>
+        <Text id="meterLabel2" profile="upeWorkshopText" position="648px -73px" size="155px 23px" textSize="16px" textMaxWidth="155px" textAlignment="left" text="$l10n_upeui_workshop_meterLabel2"/>
+        <Text id="meterValue2" profile="upeWorkshopText" position="648px -97px" size="155px 31px" textSize="22px" textMaxWidth="155px" textAlignment="left" textBold="true"/>
+        <Bitmap id="meter2" profile="upeWorkshopSurface" position="648px -138px" size="145px 7px" imageColor="0.029 0.035 0.06 1"/>
+        <Text id="meterLabel3" profile="upeWorkshopText" position="823px -73px" size="155px 23px" textSize="16px" textMaxWidth="155px" textAlignment="left" text="$l10n_upeui_workshop_meterLabel3"/>
+        <Text id="meterValue3" profile="upeWorkshopText" position="823px -97px" size="155px 31px" textSize="22px" textMaxWidth="155px" textAlignment="left" textBold="true"/>
+        <Bitmap id="meter3" profile="upeWorkshopSurface" position="823px -138px" size="145px 7px" imageColor="0.029 0.035 0.06 1"/>
+        <Text id="meterLabel4" profile="upeWorkshopText" position="998px -73px" size="155px 23px" textSize="16px" textMaxWidth="155px" textAlignment="left" text="$l10n_upeui_workshop_meterLabel4"/>
+        <Text id="meterValue4" profile="upeWorkshopText" position="998px -97px" size="155px 31px" textSize="22px" textMaxWidth="155px" textAlignment="left" textBold="true"/>
+        <Bitmap id="meter4" profile="upeWorkshopSurface" position="998px -138px" size="145px 7px" imageColor="0.029 0.035 0.06 1"/>
+        <Text id="meterLabel5" profile="upeWorkshopText" position="1173px -73px" size="155px 23px" textSize="16px" textMaxWidth="155px" textAlignment="left" text="$l10n_upeui_workshop_meterLabel5"/>
+        <Text id="meterValue5" profile="upeWorkshopText" position="1173px -97px" size="155px 31px" textSize="22px" textMaxWidth="155px" textAlignment="left" textBold="true"/>
+        <Bitmap id="meter5" profile="upeWorkshopSurface" position="1173px -138px" size="145px 7px" imageColor="0.029 0.035 0.06 1"/>
+        <!-- Mechanical repair -->
+        <Bitmap profile="upeWorkshopSurface" position="16px -180px" size="719px 133px" imageColor="0.063 0.089 0.144 1"/>
+        <Bitmap id="repairLabelIcon" profile="upeWorkshopSurface" position="30px -193px" size="24px 24px" imageColor="1 1 1 1"/>
+        <Text id="repairLabel" profile="upeWorkshopText" position="63px -191px" size="176px 28px" textSize="18px" textMaxWidth="176px" textAlignment="left" text="$l10n_upeui_workshop_repairLabel" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="repairHelp" profile="upeWorkshopText" position="246px -185px" size="475px 40px" textSize="15px" textMaxWidth="475px" textAlignment="right" textWrap="true" textMaxNumLines="2"/>
+        <Button id="repair1" profile="upeWorkshopChoice" position="30px -228px" size="166px 73px" onClick="chooseRepair1" imageColor="0.031 0.048 0.079 1"/>
+        <Text id="repair1Name" profile="upeWorkshopChoiceName" position="33px -232px" size="160px 32px" textSize="19px" textMaxWidth="160px" textAlignment="center" textBold="true"/>
+        <Text id="repair1Price" profile="upeWorkshopText" position="33px -264px" size="160px 26px" textSize="17px" textMaxWidth="160px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Button id="repair2" profile="upeWorkshopChoice" position="205px -228px" size="166px 73px" onClick="chooseRepair2" imageColor="0.031 0.048 0.079 1"/>
+        <Text id="repair2Name" profile="upeWorkshopChoiceName" position="208px -232px" size="160px 32px" textSize="19px" textMaxWidth="160px" textAlignment="center" textBold="true"/>
+        <Text id="repair2Price" profile="upeWorkshopText" position="208px -264px" size="160px 26px" textSize="17px" textMaxWidth="160px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Button id="repair3" profile="upeWorkshopChoice" position="380px -228px" size="166px 73px" onClick="chooseRepair3" imageColor="0.031 0.048 0.079 1"/>
+        <Text id="repair3Name" profile="upeWorkshopChoiceName" position="383px -232px" size="160px 32px" textSize="19px" textMaxWidth="160px" textAlignment="center" textBold="true"/>
+        <Text id="repair3Price" profile="upeWorkshopText" position="383px -264px" size="160px 26px" textSize="17px" textMaxWidth="160px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Button id="repair4" profile="upeWorkshopChoice" position="555px -228px" size="166px 73px" onClick="chooseRepair4" imageColor="0.031 0.048 0.079 1"/>
+        <Text id="repair4Name" profile="upeWorkshopChoiceName" position="558px -232px" size="160px 32px" textSize="19px" textMaxWidth="160px" textAlignment="center" textBold="true"/>
+        <Text id="repair4Price" profile="upeWorkshopText" position="558px -264px" size="160px 26px" textSize="17px" textMaxWidth="160px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <!-- Repaint -->
+        <Bitmap profile="upeWorkshopSurface" position="16px -322px" size="719px 133px" imageColor="0.063 0.089 0.144 1"/>
+        <Bitmap id="repaintLabelIcon" profile="upeWorkshopSurface" position="30px -335px" size="24px 24px" imageColor="1 1 1 1"/>
+        <Text id="repaintLabel" profile="upeWorkshopText" position="63px -333px" size="176px 28px" textSize="18px" textMaxWidth="176px" textAlignment="left" text="$l10n_upeui_workshop_repaintLabel" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="repaintHelp" profile="upeWorkshopText" position="246px -327px" size="475px 40px" textSize="15px" textMaxWidth="475px" textAlignment="right" textWrap="true" textMaxNumLines="2"/>
+        <Button id="repaint1" profile="upeWorkshopChoice" position="30px -370px" size="166px 73px" onClick="chooseRepaint1" imageColor="0.031 0.048 0.079 1"/>
+        <Text id="repaint1Name" profile="upeWorkshopChoiceName" position="33px -374px" size="160px 32px" textSize="19px" textMaxWidth="160px" textAlignment="center" textBold="true"/>
+        <Text id="repaint1Price" profile="upeWorkshopText" position="33px -406px" size="160px 26px" textSize="17px" textMaxWidth="160px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Button id="repaint2" profile="upeWorkshopChoice" position="205px -370px" size="166px 73px" onClick="chooseRepaint2" imageColor="0.031 0.048 0.079 1"/>
+        <Text id="repaint2Name" profile="upeWorkshopChoiceName" position="208px -374px" size="160px 32px" textSize="19px" textMaxWidth="160px" textAlignment="center" textBold="true"/>
+        <Text id="repaint2Price" profile="upeWorkshopText" position="208px -406px" size="160px 26px" textSize="17px" textMaxWidth="160px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Button id="repaint3" profile="upeWorkshopChoice" position="380px -370px" size="166px 73px" onClick="chooseRepaint3" imageColor="0.031 0.048 0.079 1"/>
+        <Text id="repaint3Name" profile="upeWorkshopChoiceName" position="383px -374px" size="160px 32px" textSize="19px" textMaxWidth="160px" textAlignment="center" textBold="true"/>
+        <Text id="repaint3Price" profile="upeWorkshopText" position="383px -406px" size="160px 26px" textSize="17px" textMaxWidth="160px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Button id="repaint4" profile="upeWorkshopChoice" position="555px -370px" size="166px 73px" onClick="chooseRepaint4" imageColor="0.031 0.048 0.079 1"/>
+        <Text id="repaint4Name" profile="upeWorkshopChoiceName" position="558px -374px" size="160px 32px" textSize="19px" textMaxWidth="160px" textAlignment="center" textBold="true"/>
+        <Text id="repaint4Price" profile="upeWorkshopText" position="558px -406px" size="160px 26px" textSize="17px" textMaxWidth="160px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <!-- Replace tires -->
+        <Bitmap profile="upeWorkshopSurface" position="16px -464px" size="719px 153px" imageColor="0.063 0.089 0.144 1"/>
+        <Bitmap id="tiresLabelIcon" profile="upeWorkshopSurface" position="30px -477px" size="24px 24px" imageColor="1 1 1 1"/>
+        <Text id="tiresLabel" profile="upeWorkshopText" position="63px -475px" size="176px 28px" textSize="18px" textMaxWidth="176px" textAlignment="left" text="$l10n_upeui_workshop_tiresLabel" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="tiresHelp" profile="upeWorkshopText" position="246px -469px" size="475px 40px" textSize="15px" textMaxWidth="475px" textAlignment="right" textWrap="true" textMaxNumLines="2"/>
+        <Button id="tires1" profile="upeWorkshopChoice" position="30px -512px" size="224px 93px" onClick="chooseTires1" imageColor="0.14 0.086 0.052 1"/>
+        <Text id="tires1Name" profile="upeWorkshopChoiceName" position="33px -516px" size="218px 32px" textSize="19px" textMaxWidth="218px" textAlignment="center" textBold="true"/>
+        <Text id="tires1Price" profile="upeWorkshopText" position="33px -548px" size="218px 26px" textSize="17px" textMaxWidth="218px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="tires1Spec" profile="upeWorkshopText" position="32px -575px" size="220px 26px" textSize="14px" textMaxWidth="220px" textAlignment="center"/>
+        <Button id="tires2" profile="upeWorkshopChoice" position="263px -512px" size="224px 93px" onClick="chooseTires2" imageColor="0.052 0.11 0.16 1"/>
+        <Text id="tires2Name" profile="upeWorkshopChoiceName" position="266px -516px" size="218px 32px" textSize="19px" textMaxWidth="218px" textAlignment="center" textBold="true"/>
+        <Text id="tires2Price" profile="upeWorkshopText" position="266px -548px" size="218px 26px" textSize="17px" textMaxWidth="218px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="tires2Spec" profile="upeWorkshopText" position="265px -575px" size="220px 26px" textSize="14px" textMaxWidth="220px" textAlignment="center"/>
+        <Button id="tires3" profile="upeWorkshopChoice" position="496px -512px" size="224px 93px" onClick="chooseTires3" imageColor="0.047 0.12 0.092 1"/>
+        <Text id="tires3Name" profile="upeWorkshopChoiceName" position="499px -516px" size="218px 32px" textSize="19px" textMaxWidth="218px" textAlignment="center" textBold="true"/>
+        <Text id="tires3Price" profile="upeWorkshopText" position="499px -548px" size="218px 26px" textSize="17px" textMaxWidth="218px" textAlignment="center" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="tires3Spec" profile="upeWorkshopText" position="498px -575px" size="220px 26px" textSize="14px" textMaxWidth="220px" textAlignment="center"/>
+        <GuiElement id="inspectionGate" profile="emptyPanel" anchors="0 0 1 1" pivot="0 1" position="746px -180px" size="598px 437px">
+        <Bitmap profile="upeWorkshopSurface" position="0px 0px" size="598px 290px" imageColor="0.092 0.094 0.147 1"/>
+        <Bitmap id="inspectTitleIcon" profile="upeWorkshopSurface" position="16px -14px" size="24px 24px" imageColor="1 1 1 1"/>
+        <Text id="inspectTitle" profile="upeWorkshopText" position="49px -12px" size="527px 28px" textSize="18px" textMaxWidth="527px" textAlignment="left" text="$l10n_upeui_workshop_inspectTitle" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="wsDescription" profile="upeWorkshopText" position="16px -46px" size="564px 49px" textSize="17px" textMaxWidth="564px" textAlignment="left" text="$l10n_upeui_workshop_wsDescription" textWrap="true" textMaxNumLines="2"/>
+        <Text id="gateName1" profile="upeWorkshopText" position="18px -101px" size="220px 33px" textSize="17px" textMaxWidth="220px" textAlignment="left" text="$l10n_upeui_workshop_gateName1"/>
+        <Text id="gateInfo1" profile="upeWorkshopText" position="247px -101px" size="333px 33px" textSize="16px" textMaxWidth="333px" textAlignment="right" text="$l10n_upeui_workshop_gateInfo1"/>
+        <Text id="gateName2" profile="upeWorkshopText" position="18px -138px" size="220px 33px" textSize="17px" textMaxWidth="220px" textAlignment="left" text="$l10n_upeui_workshop_gateName2"/>
+        <Text id="gateInfo2" profile="upeWorkshopText" position="247px -138px" size="333px 33px" textSize="16px" textMaxWidth="333px" textAlignment="right" text="$l10n_upeui_workshop_gateInfo2"/>
+        <Text id="gateName3" profile="upeWorkshopText" position="18px -175px" size="220px 33px" textSize="17px" textMaxWidth="220px" textAlignment="left" text="$l10n_upeui_workshop_gateName3"/>
+        <Text id="gateInfo3" profile="upeWorkshopText" position="247px -175px" size="333px 33px" textSize="16px" textMaxWidth="333px" textAlignment="right" text="$l10n_upeui_workshop_gateInfo3"/>
+        <Button id="inspection1" profile="upeWorkshopChoice" position="16px -222px" size="566px 52px" onClick="chooseInspection1"/>
+        <Bitmap profile="upeWorkshopSurface" position="0px -300px" size="598px 137px" imageColor="0.063 0.089 0.144 1"/>
+        <Bitmap id="guideTitleIcon" profile="upeWorkshopSurface" position="16px -315px" size="24px 24px" imageColor="1 1 1 1"/>
+        <Text id="guideTitle" profile="upeWorkshopText" position="49px -313px" size="517px 28px" textSize="18px" textMaxWidth="517px" textAlignment="left" text="$l10n_upeui_workshop_guideTitle" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="wsGuide" profile="upeWorkshopText" position="16px -346px" size="565px 39px" textSize="16px" textMaxWidth="565px" textAlignment="left" textWrap="true" textMaxNumLines="2"/>
+        <Text id="wsFee" profile="upeWorkshopText" position="16px -389px" size="565px 40px" textSize="16px" textMaxWidth="565px" textAlignment="left" textWrap="true" textMaxNumLines="2"/>
         </GuiElement>
-        <Bitmap id="workshopFooter" profile="upeWorkshopSurface" position="0px -666px" size="820px 72px" imageColor="0.013 0.017 0.014 1"/>
-        <Text id="workshopHint" profile="upeWorkshopText" position="16px -669px" size="788px 23px" textSize="13px" textMaxWidth="788px"/>
-        <GuiElement id="repairActions" profile="upeWorkshopActions" onCreate="mountFragment"/>
-        <GuiElement id="tiresActions" profile="upeWorkshopActions" onCreate="mountFragment"/>
-        <GuiElement id="inspectionActions" profile="upeWorkshopActions" onCreate="mountFragment"/>
-        <GuiElement id="gateActions" profile="upeWorkshopActions">
-            <Button id="requestInspection" profile="buttonOK" anchors="0 0 1 1" pivot="0 1" position="228px 0px" size="326px 38px" textAutoWidth="false" fitToContent="false" textAutoHeight="false" textLayoutMode="overflow" textMaxNumLines="1" handleFocus="true" text="$l10n_upeui_workshopInspect" onClick="inspect"/>
-            <Button id="gateBack" profile="buttonBack" anchors="0 0 1 1" pivot="0 1" position="566px 0px" size="222px 38px" textAutoWidth="false" fitToContent="false" textAutoHeight="false" textLayoutMode="overflow" textMaxNumLines="1" hideKeyboardGlyph="false" handleFocus="true" text="$l10n_button_back" onClick="leave"/>
+        <GuiElement id="reportPanel" profile="emptyPanel" anchors="0 0 1 1" pivot="0 1" position="746px -180px" size="598px 437px">
+        <Bitmap profile="upeWorkshopSurface" position="0px 0px" size="598px 303px" imageColor="0.092 0.094 0.147 1"/>
+        <Bitmap id="reportTitleIcon" profile="upeWorkshopSurface" position="16px -12px" size="24px 24px" imageColor="1 1 1 1"/>
+        <Text id="reportTitle" profile="upeWorkshopText" position="49px -10px" size="205px 28px" textSize="18px" textMaxWidth="205px" textAlignment="left" text="$l10n_upeui_workshop_reportTitle" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="forecastName" profile="upeWorkshopText" position="260px -10px" size="322px 29px" textSize="15px" textMaxWidth="322px" textAlignment="right"/>
+        <Text id="col1" profile="upeWorkshopText" position="16px -40px" size="258px 26px" textSize="15px" textMaxWidth="258px" textAlignment="left" text="$l10n_upeui_workshop_col1" textBold="true"/>
+        <Text id="col2" profile="upeWorkshopText" position="276px -40px" size="69px 26px" textSize="15px" textMaxWidth="69px" textAlignment="right" text="$l10n_upeui_workshop_col2" textBold="true"/>
+        <Text id="col3" profile="upeWorkshopText" position="352px -40px" size="135px 26px" textSize="15px" textMaxWidth="135px" textAlignment="right" text="$l10n_upeui_workshop_col3" textBold="true"/>
+        <Text id="col4" profile="upeWorkshopText" position="497px -40px" size="86px 26px" textSize="15px" textMaxWidth="86px" textAlignment="right" text="$l10n_upeui_workshop_col4" textBold="true"/>
+        <Bitmap id="shade1" profile="upeWorkshopSurface" position="8px -66px" size="582px 31px" imageColor="0.062 0.068 0.124 1"/>
+        <Bitmap id="systemIcon1" profile="upeWorkshopSurface" position="16px -72px" size="19px 19px" imageColor="1 1 1 1"/>
+        <Text id="system1" profile="upeWorkshopText" position="42px -66px" size="99px 32px" textSize="16px" textMaxWidth="99px" textAlignment="left" text="$l10n_upeui_workshop_system1"/>
+        <Text id="rating1" profile="upeWorkshopText" position="144px -66px" size="127px 32px" textSize="15px" textMaxWidth="127px" textAlignment="left"/>
+        <Text id="now1" profile="upeWorkshopText" position="276px -66px" size="69px 32px" textSize="17px" textMaxWidth="69px" textAlignment="right" textBold="true"/>
+        <Text id="after1" profile="upeWorkshopText" position="352px -66px" size="135px 32px" textSize="17px" textMaxWidth="135px" textAlignment="right" textBold="true"/>
+        <Text id="limit1" profile="upeWorkshopText" position="497px -66px" size="86px 32px" textSize="17px" textMaxWidth="86px" textAlignment="right" textBold="true"/>
+        <Bitmap id="shade2" profile="upeWorkshopSurface" position="8px -98px" size="582px 31px" imageColor="0.062 0.068 0.124 1"/>
+        <Bitmap id="systemIcon2" profile="upeWorkshopSurface" position="16px -104px" size="19px 19px" imageColor="1 1 1 1"/>
+        <Text id="system2" profile="upeWorkshopText" position="42px -98px" size="99px 32px" textSize="16px" textMaxWidth="99px" textAlignment="left" text="$l10n_upeui_workshop_system2"/>
+        <Text id="rating2" profile="upeWorkshopText" position="144px -98px" size="127px 32px" textSize="15px" textMaxWidth="127px" textAlignment="left"/>
+        <Text id="now2" profile="upeWorkshopText" position="276px -98px" size="69px 32px" textSize="17px" textMaxWidth="69px" textAlignment="right" textBold="true"/>
+        <Text id="after2" profile="upeWorkshopText" position="352px -98px" size="135px 32px" textSize="17px" textMaxWidth="135px" textAlignment="right" textBold="true"/>
+        <Text id="limit2" profile="upeWorkshopText" position="497px -98px" size="86px 32px" textSize="17px" textMaxWidth="86px" textAlignment="right" textBold="true"/>
+        <Bitmap id="shade3" profile="upeWorkshopSurface" position="8px -130px" size="582px 31px" imageColor="0.062 0.068 0.124 1"/>
+        <Bitmap id="systemIcon3" profile="upeWorkshopSurface" position="16px -136px" size="19px 19px" imageColor="1 1 1 1"/>
+        <Text id="system3" profile="upeWorkshopText" position="42px -130px" size="99px 32px" textSize="16px" textMaxWidth="99px" textAlignment="left" text="$l10n_upeui_workshop_system3"/>
+        <Text id="rating3" profile="upeWorkshopText" position="144px -130px" size="127px 32px" textSize="15px" textMaxWidth="127px" textAlignment="left"/>
+        <Text id="now3" profile="upeWorkshopText" position="276px -130px" size="69px 32px" textSize="17px" textMaxWidth="69px" textAlignment="right" textBold="true"/>
+        <Text id="after3" profile="upeWorkshopText" position="352px -130px" size="135px 32px" textSize="17px" textMaxWidth="135px" textAlignment="right" textBold="true"/>
+        <Text id="limit3" profile="upeWorkshopText" position="497px -130px" size="86px 32px" textSize="17px" textMaxWidth="86px" textAlignment="right" textBold="true"/>
+        <Bitmap profile="upeWorkshopSurface" position="8px -164px" size="582px 32px" imageColor="0.052 0.069 0.17 1"/>
+        <Text id="wsOverall" profile="upeWorkshopText" position="16px -164px" size="295px 32px" textSize="15px" textMaxWidth="295px" textAlignment="left" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="wsResale" profile="upeWorkshopText" position="315px -164px" size="266px 32px" textSize="15px" textMaxWidth="266px" textAlignment="right" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="symptomKey" profile="upeWorkshopText" position="16px -199px" size="112px 32px" textSize="15px" textMaxWidth="112px" textAlignment="left" textBold="true" textColor="0.51 1 0.79 1"/>
+        <Text id="symptomInfo" profile="upeWorkshopText" position="131px -199px" size="451px 32px" textSize="15px" textMaxWidth="451px" textAlignment="left" textWrap="true" textMaxNumLines="2"/>
+        <Text id="effectKey" profile="upeWorkshopText" position="16px -232px" size="112px 34px" textSize="15px" textMaxWidth="112px" textAlignment="left" textBold="true" textColor="0.51 1 0.79 1"/>
+        <Text id="effectInfo" profile="upeWorkshopText" position="131px -232px" size="451px 34px" textSize="15px" textMaxWidth="451px" textAlignment="left" textWrap="true" textMaxNumLines="2"/>
+        <Text id="restorationKey" profile="upeWorkshopText" position="16px -267px" size="112px 32px" textSize="15px" textMaxWidth="112px" textAlignment="left" textBold="true" textColor="0.51 1 0.79 1"/>
+        <Text id="restorationInfo" profile="upeWorkshopText" position="131px -267px" size="451px 32px" textSize="15px" textMaxWidth="451px" textAlignment="left" textWrap="true" textMaxNumLines="2"/>
+        <Bitmap profile="upeWorkshopSurface" position="0px -312px" size="598px 125px" imageColor="0.064 0.123 0.072 1"/>
+        <Bitmap id="historyTitleIcon" profile="upeWorkshopSurface" position="16px -321px" size="24px 24px" imageColor="1 1 1 1"/>
+        <Text id="historyTitle" profile="upeWorkshopText" position="49px -319px" size="492px 28px" textSize="18px" textMaxWidth="492px" textAlignment="left" text="$l10n_upeui_workshop_historyTitle" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="wsHistory" profile="upeWorkshopText" position="16px -349px" size="567px 26px" textSize="16px" textMaxWidth="567px" textAlignment="left"/>
+        <Text id="wsQuote" profile="upeWorkshopText" position="16px -378px" size="567px 47px" textSize="16px" textMaxWidth="567px" textAlignment="left" textWrap="true" textMaxNumLines="2"/>
+        </GuiElement>
+        <Bitmap profile="upeWorkshopSurface" position="16px -628px" size="1328px 83px" imageColor="0.171 0.133 0.065 1"/>
+        <Bitmap id="paymentIcon" profile="upeWorkshopSurface" position="29px -657px" size="26px 26px" imageColor="1 1 1 1"/>
+        <Text id="wsOrderLabel" profile="upeWorkshopText" position="65px -637px" size="355px 25px" textSize="16px" textMaxWidth="355px" textAlignment="left" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="wsOrder" profile="upeWorkshopText" position="65px -661px" size="355px 40px" textSize="21px" textMaxWidth="355px" textAlignment="left" textBold="true"/>
+        <Text id="wsResultLabel" profile="upeWorkshopText" position="435px -637px" size="310px 25px" textSize="16px" textMaxWidth="310px" textAlignment="left" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="wsResult" profile="upeWorkshopText" position="435px -661px" size="310px 40px" textSize="21px" textMaxWidth="310px" textAlignment="left" textBold="true"/>
+        <Text id="wsDetailLabel" profile="upeWorkshopText" position="758px -637px" size="340px 25px" textSize="16px" textMaxWidth="340px" textAlignment="left" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="wsDetail" profile="upeWorkshopText" position="758px -661px" size="340px 40px" textSize="21px" textMaxWidth="340px" textAlignment="left" textBold="true" textColor="0.50 1 0.64 1"/>
+        <Text id="wsCostLabel" profile="upeWorkshopText" position="1110px -637px" size="215px 25px" textSize="16px" textMaxWidth="215px" textAlignment="right" textBold="true" textColor="1 0.87 0.34 1"/>
+        <Text id="wsCost" profile="upeWorkshopText" position="1110px -661px" size="215px 40px" textSize="28px" textMaxWidth="215px" textAlignment="right" textBold="true" textColor="0.50 1 0.64 1"/>
+        <Bitmap id="workshopFooter" profile="upeWorkshopSurface" position="0px -721px" size="1360px 53px" imageColor="0.013 0.017 0.014 1"/>
+        <Text id="workshopHint" profile="upeWorkshopText" position="16px -726px" size="708px 43px" textSize="14px" textMaxWidth="708px" textAlignment="left"/>
+        <GuiElement id="workshopActions" profile="emptyPanel" anchors="0 0 1 1" pivot="0 1" position="735px -728px" size="620px 38px">
+        <Button id="wsPay" profile="buttonOK" position="0px 0px" size="272px 38px" anchors="0 0 1 1" pivot="0 1" textAutoWidth="false" fitToContent="false" textAutoHeight="false" textLayoutMode="overflow" textMaxNumLines="1" hideKeyboardGlyph="false" handleFocus="true" text="$l10n_upeui_workshop_wsPay" onClick="pay"/>
+        <Button id="wsFinance" profile="buttonOK" position="275px 0px" size="189px 38px" anchors="0 0 1 1" pivot="0 1" textAutoWidth="false" fitToContent="false" textAutoHeight="false" textLayoutMode="overflow" textMaxNumLines="1" hideKeyboardGlyph="false" handleFocus="true" text="$l10n_upeui_workshop_wsFinance" onClick="finance"/>
+        <Button id="wsBack" profile="buttonBack" position="466px 0px" size="154px 38px" anchors="0 0 1 1" pivot="0 1" textAutoWidth="false" fitToContent="false" textAutoHeight="false" textLayoutMode="overflow" textMaxNumLines="1" hideKeyboardGlyph="false" handleFocus="true" text="$l10n_upeui_workshop_wsBack" onClick="leave"/>
         </GuiElement>
     </GuiElement>
     <GUIProfiles>
-        <Profile name="upeWorkshopSurface" extends="baseReference" with="anchorTopLeft">
-            <imageColor value="0.020 0.025 0.021 1"/>
-        </Profile>
+        <Profile name="upeWorkshopSurface" extends="baseReference" with="anchorTopLeft"/>
         <Profile name="upeWorkshopText" extends="fs25_textDefault" with="anchorTopLeft">
-            <textVerticalAlignment value="middle"/><textAlignment value="left"/>
+            <textVerticalAlignment value="middle"/><textUpperCase value="false"/>
             <textLayoutMode value="resize"/><textMinSize value="11px"/>
         </Profile>
-        <Profile name="upeWorkshopHeading" extends="upeWorkshopText">
-            <textBold value="true"/><textSize value="26px"/><textUpperCase value="false"/>
-        </Profile>
-        <Profile name="upeWorkshopTab" extends="baseReference" with="anchorTopLeft">
-            <drawChildrenLast value="true"/>
-            <size value="260px 36px"/><textSize value="17px"/><textBold value="true"/>
+        <Profile name="upeWorkshopChoiceName" extends="upeWorkshopText"/>
+        <Profile name="upeWorkshopChoice" extends="baseReference" with="anchorTopLeft">
+            <textSize value="18px"/><textBold value="true"/><textUpperCase value="false"/>
             <textAlignment value="center"/><textVerticalAlignment value="middle"/>
             <textColor value="1 1 1 1"/><textSelectedColor value="1 1 1 1"/>
             <textFocusedColor value="1 1 1 1"/><textHighlightedColor value="1 1 1 1"/>
             <textDisabledColor value="0.44 0.46 0.44 1"/>
-            <imageColor value="0.052 0.071 0.061 1"/><imageSelectedColor value="0.12 0.22 0.09 1"/>
-            <imageHighlightedColor value="0.10 0.14 0.10 1"/><imageFocusedColor value="0.10 0.14 0.10 1"/>
+            <imageColor value="0.052 0.071 0.061 1"/><imageSelectedColor value="0.048 0.148 0.09 1"/>
+            <imageHighlightedColor value="0.10 0.14 0.13 1"/><imageFocusedColor value="0.10 0.14 0.13 1"/>
             <imageDisabledColor value="0.035 0.042 0.037 1"/>
             <handleFocus value="true"/><textAutoWidth value="false"/><fitToContent value="false"/>
             <hasFrame value="false"/><iconSize value="0px 0px"/><gamepadIconSize value="0px 0px"/>
-        </Profile>
-        <Profile name="upeWorkshopBody" extends="emptyPanel" with="anchorTopLeft">
-            <position value="0px -86px"/><size value="820px 580px"/><visible value="false"/>
-        </Profile>
-        <Profile name="upeWorkshopActions" extends="emptyPanel" with="anchorTopLeft">
-            <position value="16px -695px"/><size value="788px 38px"/><visible value="false"/>
         </Profile>
     </GUIProfiles>
 </GUI>

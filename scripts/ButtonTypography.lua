@@ -8,7 +8,7 @@ local captionProfiles = {
     fskModeLabel=true, fskSystemLabel=true, fskTireLabel=true, fskDiagBtnText=true, fskTireOptionTitle=true,
     fluidsServiceTitle=true, lrOptionTitle=true, negQuickBtnText=true, rpQuickBtnText=true,
     stComponentLabel=true, stDiagText=true, stStartText=true, tlPaginationText=true,
-    tiresQualityBtnTitle=true, usTierName=true, usQualityName=true, uvpTierBtnText=true
+    upeWorkshopChoiceName=true, tiresQualityBtnTitle=true, usTierName=true, usQualityName=true, uvpTierBtnText=true
 }
 
 -- Only single-caption overlays occupy the entire hit area. A title above a

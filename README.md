@@ -6,7 +6,7 @@ The **UsedPlus Team** created the original mod and its financing, used-equipment
 
 ## What the addon changes
 
-- **Dealer workshop.** Tire service, vehicle repair and mechanic inspection share one window. Select a vehicle and switch between the three tabs.
+- **Dealer workshop.** Compare repair, repaint and tire prices in one window. The mechanic’s report shows system reliability, estimated repair results and workshop limits.
 - **Finance and marketplace.** The dashboard uses the space beside the menu tabs. Loans, credit reports and vehicle offers use a common layout, with actions at the bottom of each window.
 - **Controller navigation.** Move the left stick in any direction to navigate between controls. Press left or right on the D-pad to change a field value. On the numeric keypad, use the D-pad to select a key. Each window shows its own shortcuts.
 - **Oil service tank.** The fluid purchase window groups tank contents and refill options together. You can select a player-placed tank in Construction to sell it.

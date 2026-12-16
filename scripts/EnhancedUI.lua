@@ -374,8 +374,8 @@ local function resize(layout, xScale, yScale, fontScale, offsetX, offsetY, extra
                 height = height + extra
             elseif element == layout.footer then
                 y = y - (layout.panel.name == "upeStandardFooter" and extra or extra/2)
-            elseif id == "repairActions" or id == "tiresActions" or id == "inspectionActions" or id == "gateActions" then
-                y = y - extra
+            elseif id == "workshopActions" then
+                y = y - extra/2
             end
         end
         if entry.isPanel then
